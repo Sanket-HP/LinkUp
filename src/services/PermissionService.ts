@@ -6,6 +6,8 @@ export interface PermissionStatusResult {
   missingPermissions: string[];
 }
 
+export type PermissionResultState = 'GRANTED' | 'DENIED' | 'NEVER_ASK_AGAIN';
+
 class PermissionService {
   async openSettings(): Promise<void> {
     try {
@@ -15,11 +17,11 @@ class PermissionService {
     }
   }
 
-  async requestCameraPermission(): Promise<boolean> {
-    if (Platform.OS !== 'android') return true;
+  async checkCameraPermissionResult(): Promise<PermissionResultState> {
+    if (Platform.OS !== 'android') return 'GRANTED';
     try {
       const hasPermission = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.CAMERA);
-      if (hasPermission) return true;
+      if (hasPermission) return 'GRANTED';
 
       const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA, {
         title: 'Camera Permission Required',
@@ -27,13 +29,18 @@ class PermissionService {
         buttonPositive: 'Grant',
         buttonNegative: 'Cancel',
       });
-      const granted = result === PermissionsAndroid.RESULTS.GRANTED;
-      logger.info('Permissions', `Camera permission request: ${granted ? 'GRANTED' : 'DENIED'}`);
-      return granted;
+      if (result === PermissionsAndroid.RESULTS.GRANTED) return 'GRANTED';
+      if (result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) return 'NEVER_ASK_AGAIN';
+      return 'DENIED';
     } catch (err) {
       logger.error('Permissions', 'Error requesting camera permission:', err);
-      return false;
+      return 'DENIED';
     }
+  }
+
+  async requestCameraPermission(): Promise<boolean> {
+    const res = await this.checkCameraPermissionResult();
+    return res === 'GRANTED';
   }
 
   async requestMicrophonePermission(): Promise<boolean> {

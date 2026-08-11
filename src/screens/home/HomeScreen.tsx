@@ -464,7 +464,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       </Modal>
 
       <Modal visible={isScannerVisible} animationType="slide">
-        <ScanQRCodeScreen onClose={closeScanner} />
+        <ScanQRCodeScreen onClose={closeScanner} navigation={navigation} />
       </Modal>
 
       <Modal visible={showSearch} animationType="slide">
