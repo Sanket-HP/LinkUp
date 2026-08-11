@@ -10,6 +10,7 @@ import {
   useWindowDimensions,
   ActivityIndicator,
   NativeModules,
+  AppState,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '../../components/common/AppText';
@@ -94,6 +95,12 @@ export const ScanQRCodeScreen: React.FC<ScanQRCodeScreenProps> = ({ onClose }) =
 
     logger.info('QR', '[QR] Camera started');
 
+    const appStateSub = AppState.addEventListener('change', (nextAppState) => {
+      if (nextAppState === 'active') {
+        checkAndRequestCameraPermission();
+      }
+    });
+
     const laserLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(laserAnim, {
@@ -112,6 +119,7 @@ export const ScanQRCodeScreen: React.FC<ScanQRCodeScreenProps> = ({ onClose }) =
 
     return () => {
       laserLoop.stop();
+      appStateSub.remove();
       logger.info('QR', '[QR] Scanner stopped');
     };
   }, []);

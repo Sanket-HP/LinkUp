@@ -169,22 +169,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       await storageService.saveUser(newUser);
       await identityService.getOrInitializeIdentity();
 
+      // Set registration completed state
       set({
         userDisplayName: trimmedName,
         userAvatar: avatar,
+        authStatus: 'AUTHENTICATED',
       });
-
-      // Check if biometric enrollment can be suggested
-      const bioAvail = await authService.canAuthenticateBiometric();
-      set({ biometricAvailability: bioAvail });
-
-      if (bioAvail.available) {
-        logger.info('AuthStore', 'Registration successful -> Prompting for Biometric enrollment');
-        set({ authStatus: 'BIOMETRIC_ENROLLMENT' });
-      } else {
-        logger.info('AuthStore', 'Registration successful -> Authenticating directly');
-        set({ authStatus: 'AUTHENTICATED' });
-      }
+      logger.info('AuthStore', 'Registration successful -> Completed initial setup into Home directly');
       return true;
     } catch (err) {
       logger.error('AuthStore', 'Registration failed:', err);

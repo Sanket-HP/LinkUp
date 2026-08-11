@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Alert,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../common/Icon';
 import { colors, radius, spacing, typography } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
@@ -24,10 +25,13 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   onOpenVoiceRecorder,
   disabled = false,
 }) => {
+  const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const themeMode = useSettingsStore((s) => s.themeMode);
   const isDark = themeMode === 'dark';
   const themeColors = isDark ? colors.dark : colors.light;
+
+  const bottomPadding = Math.max(insets.bottom, spacing.sm);
 
   const handleSend = () => {
     const trimmed = text.trim();
@@ -54,7 +58,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: themeColors.surface, borderTopColor: themeColors.border }]}>
+    <View style={[styles.container, { backgroundColor: themeColors.surface, borderTopColor: themeColors.border, paddingBottom: bottomPadding }]}>
       <TouchableOpacity
         activeOpacity={0.75}
         onPress={handleAttachmentPress}

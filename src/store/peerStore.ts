@@ -41,7 +41,9 @@ export const usePeerStore = create<PeerState>((set, get) => ({
 
   addPeer: (peer: NearbyPeer) => {
     set((state) => {
-      const filtered = state.nearbyPeers.filter((p) => p.id !== peer.id);
+      const filtered = state.nearbyPeers.filter(
+        (p) => p.id !== peer.id && p.deviceId !== peer.deviceId && p.username !== peer.username
+      );
       const updated = [peer, ...filtered];
       return { nearbyPeers: updated, peers: updated };
     });
@@ -49,18 +51,20 @@ export const usePeerStore = create<PeerState>((set, get) => ({
 
   removePeer: (peerId: string) => {
     set((state) => {
-      const filtered = state.nearbyPeers.filter((p) => p.id !== peerId);
+      const filtered = state.nearbyPeers.filter((p) => p.id !== peerId && p.deviceId !== peerId);
       return { nearbyPeers: filtered, peers: filtered };
     });
   },
 
   updatePeer: (updatedPeer: NearbyPeer) => {
     set((state) => {
-      const index = state.nearbyPeers.findIndex((p) => p.id === updatedPeer.id);
+      const index = state.nearbyPeers.findIndex(
+        (p) => p.id === updatedPeer.id || (p.deviceId && p.deviceId === updatedPeer.deviceId)
+      );
       let newPeers: NearbyPeer[];
       if (index >= 0) {
         newPeers = [...state.nearbyPeers];
-        newPeers[index] = updatedPeer;
+        newPeers[index] = { ...newPeers[index], ...updatedPeer };
       } else {
         newPeers = [updatedPeer, ...state.nearbyPeers];
       }
