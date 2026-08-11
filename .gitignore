@@ -1,9 +1,13 @@
-# OSX
-#
+# ================================
+# LinkUp - Git Ignore
+# ================================
+
+# macOS
 .DS_Store
 
+# ================================
 # Xcode
-#
+# ================================
 build/
 *.pbxuser
 !default.pbxuser
@@ -13,63 +17,105 @@ build/
 !default.mode2v3
 *.perspectivev3
 !default.perspectivev3
-xcuserdata
+xcuserdata/
 *.xccheckout
 *.moved-aside
-DerivedData
+DerivedData/
 *.hmap
 *.ipa
 *.xcuserstate
 **/.xcode.env.local
 
-# Android/IntelliJ
-#
-build/
-.idea
-.gradle
+# ================================
+# Android / Gradle / IntelliJ
+# ================================
+.idea/
+.gradle/
+**/build/
 local.properties
 *.iml
 *.hprof
 .cxx/
-*.keystore
-!debug.keystore
 .kotlin/
 
-# node.js
-#
+# Android signing credentials
+*.keystore
+*.jks
+**/keystore.properties
+
+# Keep the default Android debug keystore
+!android/app/debug.keystore
+
+# ================================
+# Node.js
+# ================================
 node_modules/
-npm-debug.log
-yarn-error.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
 
-# fastlane
-#
-# It is recommended to not store the screenshots in the git repo. Instead, use fastlane to re-generate the
-# screenshots whenever they are needed.
-# For more information about the recommended setup visit:
-# https://docs.fastlane.tools/best-practices/source-control/
-
-**/fastlane/report.xml
-**/fastlane/Preview.html
-**/fastlane/screenshots
-**/fastlane/test_output
-
-# Bundle artifact
+# ================================
+# Metro / React Native
+# ================================
+.metro-health-check*
 *.jsbundle
 
-# Ruby / CocoaPods
-**/Pods/
-/vendor/bundle/
+# ================================
+# Testing
+# ================================
+coverage/
 
-# Temporary files created by Metro to check the health of the file watcher
-.metro-health-check*
-
-# testing
-/coverage
-
+# ================================
 # Yarn
+# ================================
 .yarn/*
 !.yarn/patches
 !.yarn/plugins
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+
+# ================================
+# Fastlane
+# ================================
+**/fastlane/report.xml
+**/fastlane/Preview.html
+**/fastlane/screenshots
+**/fastlane/test_output
+
+# ================================
+# Ruby / CocoaPods
+# ================================
+**/Pods/
+/vendor/bundle/
+
+# ================================
+# Environment / secrets
+# ================================
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+
+# ================================
+# Logs / temporary files
+# ================================
+*.log
+*.tmp
+*.temp
+
+# ================================
+# OS / editor
+# ================================
+Thumbs.db
+.vscode/
+*.swp
+*.swo
+# LinkUp production signing
+android/keystore.properties
+*.keystore
+*.jks
