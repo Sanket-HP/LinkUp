@@ -13,6 +13,11 @@ export type IconName =
   | 'send'
   | 'plus'
   | 'mic'
+  | 'mic-off'
+  | 'phone'
+  | 'phone-off'
+  | 'video'
+  | 'video-off'
   | 'refresh'
   | 'check'
   | 'double-check'
@@ -46,13 +51,11 @@ interface IconProps {
 export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', style }) => {
   const renderIconContent = () => {
     const strokeWidth = Math.max(1.8, size / 11);
-    const half = size / 2;
 
     switch (name) {
       case 'home':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
-            {/* Roof */}
             <View
               style={{
                 width: size * 0.7,
@@ -65,7 +68,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 top: size * 0.1,
               }}
             />
-            {/* House Body */}
             <View
               style={{
                 width: size * 0.52,
@@ -83,7 +85,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
       case 'nearby':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
-            {/* Outer Ring */}
             <View
               style={{
                 width: size * 0.85,
@@ -95,7 +96,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 position: 'absolute',
               }}
             />
-            {/* Inner Ring */}
             <View
               style={{
                 width: size * 0.52,
@@ -106,7 +106,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 position: 'absolute',
               }}
             />
-            {/* Center Dot */}
             <View
               style={{
                 width: size * 0.22,
@@ -121,7 +120,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
       case 'messages':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
-            {/* Chat Bubble Box */}
             <View
               style={{
                 width: size * 0.82,
@@ -133,7 +131,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 top: size * 0.12,
               }}
             />
-            {/* Tail */}
             <View
               style={{
                 width: size * 0.24,
@@ -145,7 +142,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 position: 'absolute',
                 bottom: size * 0.1,
                 left: size * 0.22,
-                backgroundColor: 'transparent',
               }}
             />
           </View>
@@ -154,7 +150,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
       case 'contacts':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
-            {/* User 1 Head */}
             <View
               style={{
                 width: size * 0.28,
@@ -167,7 +162,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 left: size * 0.22,
               }}
             />
-            {/* User 1 Body */}
             <View
               style={{
                 width: size * 0.42,
@@ -182,32 +176,51 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 left: size * 0.15,
               }}
             />
-            {/* User 2 Head */}
+          </View>
+        );
+
+      case 'phone':
+      case 'phone-off':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
             <View
               style={{
-                width: size * 0.22,
-                height: size * 0.22,
-                borderRadius: (size * 0.22) / 2,
+                width: size * 0.48,
+                height: size * 0.68,
+                borderRadius: size * 0.14,
                 borderWidth: strokeWidth,
                 borderColor: color,
-                position: 'absolute',
-                top: size * 0.18,
-                right: size * 0.18,
               }}
             />
-            {/* User 2 Body */}
+          </View>
+        );
+
+      case 'video':
+      case 'video-off':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
+            <View
+              style={{
+                width: size * 0.58,
+                height: size * 0.46,
+                borderRadius: size * 0.1,
+                borderWidth: strokeWidth,
+                borderColor: color,
+              }}
+            />
+          </View>
+        );
+
+      case 'mic':
+      case 'mic-off':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
             <View
               style={{
                 width: size * 0.32,
-                height: size * 0.26,
-                borderTopLeftRadius: size * 0.16,
-                borderTopRightRadius: size * 0.16,
-                borderWidth: strokeWidth,
-                borderColor: color,
-                borderBottomWidth: 0,
-                position: 'absolute',
-                bottom: size * 0.1,
-                right: size * 0.12,
+                height: size * 0.48,
+                borderRadius: size * 0.16,
+                backgroundColor: color,
               }}
             />
           </View>
@@ -216,7 +229,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
       case 'notifications':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
-            {/* Bell Dome */}
             <View
               style={{
                 width: size * 0.62,
@@ -230,7 +242,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 top: size * 0.16,
               }}
             />
-            {/* Bell Rim */}
             <View
               style={{
                 width: size * 0.78,
@@ -240,24 +251,12 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 top: size * 0.66,
               }}
             />
-            {/* Bell Clapper Dot */}
-            <View
-              style={{
-                width: size * 0.22,
-                height: size * 0.22,
-                borderRadius: (size * 0.22) / 2,
-                backgroundColor: color,
-                position: 'absolute',
-                bottom: size * 0.04,
-              }}
-            />
           </View>
         );
 
       case 'settings':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
-            {/* Gear Circle Body */}
             <View
               style={{
                 width: size * 0.7,
@@ -265,52 +264,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 borderRadius: (size * 0.7) / 2,
                 borderWidth: strokeWidth,
                 borderColor: color,
-                position: 'absolute',
-              }}
-            />
-            {/* Center Hole */}
-            <View
-              style={{
-                width: size * 0.24,
-                height: size * 0.24,
-                borderRadius: (size * 0.24) / 2,
-                backgroundColor: color,
-              }}
-            />
-            {/* Teeth Marks */}
-            <View
-              style={{
-                width: size * 0.88,
-                height: strokeWidth * 1.5,
-                backgroundColor: color,
-                position: 'absolute',
-              }}
-            />
-            <View
-              style={{
-                width: size * 0.88,
-                height: strokeWidth * 1.5,
-                backgroundColor: color,
-                position: 'absolute',
-                transform: [{ rotate: '90deg' }],
-              }}
-            />
-            <View
-              style={{
-                width: size * 0.88,
-                height: strokeWidth * 1.5,
-                backgroundColor: color,
-                position: 'absolute',
-                transform: [{ rotate: '45deg' }],
-              }}
-            />
-            <View
-              style={{
-                width: size * 0.88,
-                height: strokeWidth * 1.5,
-                backgroundColor: color,
-                position: 'absolute',
-                transform: [{ rotate: '-45deg' }],
               }}
             />
           </View>
@@ -319,7 +272,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
       case 'search':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
-            {/* Lens Circle */}
             <View
               style={{
                 width: size * 0.58,
@@ -327,22 +279,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 borderRadius: (size * 0.58) / 2,
                 borderWidth: strokeWidth,
                 borderColor: color,
-                position: 'absolute',
-                top: size * 0.08,
-                left: size * 0.08,
-              }}
-            />
-            {/* Handle Line */}
-            <View
-              style={{
-                width: size * 0.36,
-                height: strokeWidth * 1.2,
-                backgroundColor: color,
-                borderRadius: strokeWidth,
-                position: 'absolute',
-                bottom: size * 0.2,
-                right: size * 0.06,
-                transform: [{ rotate: '45deg' }],
               }}
             />
           </View>
@@ -351,7 +287,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
       case 'back':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
-            {/* Left Chevron Wing */}
             <View
               style={{
                 width: size * 0.38,
@@ -360,19 +295,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 borderBottomWidth: strokeWidth * 1.2,
                 borderColor: color,
                 transform: [{ rotate: '45deg' }],
-                position: 'absolute',
-                left: size * 0.24,
-              }}
-            />
-            {/* Horizontal Line */}
-            <View
-              style={{
-                width: size * 0.55,
-                height: strokeWidth * 1.2,
-                backgroundColor: color,
-                borderRadius: strokeWidth,
-                position: 'absolute',
-                left: size * 0.24,
               }}
             />
           </View>
@@ -381,43 +303,14 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
       case 'plus':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
-            <View
-              style={{
-                width: size * 0.65,
-                height: strokeWidth * 1.2,
-                backgroundColor: color,
-                borderRadius: strokeWidth,
-                position: 'absolute',
-              }}
-            />
-            <View
-              style={{
-                width: strokeWidth * 1.2,
-                height: size * 0.65,
-                backgroundColor: color,
-                borderRadius: strokeWidth,
-                position: 'absolute',
-              }}
-            />
+            <View style={{ width: size * 0.65, height: strokeWidth * 1.2, backgroundColor: color }} />
+            <View style={{ width: strokeWidth * 1.2, height: size * 0.65, backgroundColor: color, position: 'absolute' }} />
           </View>
         );
 
       case 'camera':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
-            {/* Top Flash Bump */}
-            <View
-              style={{
-                width: size * 0.28,
-                height: size * 0.12,
-                backgroundColor: color,
-                borderTopLeftRadius: 2,
-                borderTopRightRadius: 2,
-                position: 'absolute',
-                top: size * 0.14,
-              }}
-            />
-            {/* Camera Body */}
             <View
               style={{
                 width: size * 0.78,
@@ -425,20 +318,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 borderRadius: size * 0.1,
                 borderWidth: strokeWidth,
                 borderColor: color,
-                position: 'absolute',
-                bottom: size * 0.16,
-              }}
-            />
-            {/* Lens Circle */}
-            <View
-              style={{
-                width: size * 0.28,
-                height: size * 0.28,
-                borderRadius: (size * 0.28) / 2,
-                borderWidth: strokeWidth,
-                borderColor: color,
-                position: 'absolute',
-                bottom: size * 0.28,
               }}
             />
           </View>
@@ -447,29 +326,12 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
       case 'lock':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
-            {/* Shackle Loop */}
-            <View
-              style={{
-                width: size * 0.42,
-                height: size * 0.42,
-                borderTopLeftRadius: size * 0.22,
-                borderTopRightRadius: size * 0.22,
-                borderWidth: strokeWidth,
-                borderColor: color,
-                borderBottomWidth: 0,
-                position: 'absolute',
-                top: size * 0.08,
-              }}
-            />
-            {/* Lock Body */}
             <View
               style={{
                 width: size * 0.64,
                 height: size * 0.46,
                 borderRadius: size * 0.1,
                 backgroundColor: color,
-                position: 'absolute',
-                bottom: size * 0.12,
               }}
             />
           </View>
@@ -478,7 +340,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
       case 'shield':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
-            {/* Shield Outline */}
             <View
               style={{
                 width: size * 0.66,
@@ -487,17 +348,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 borderColor: color,
                 borderTopLeftRadius: size * 0.1,
                 borderTopRightRadius: size * 0.1,
-                borderBottomLeftRadius: size * 0.35,
-                borderBottomRightRadius: size * 0.35,
-              }}
-            />
-            {/* Inner Bar */}
-            <View
-              style={{
-                width: strokeWidth,
-                height: size * 0.42,
-                backgroundColor: color,
-                position: 'absolute',
               }}
             />
           </View>
@@ -513,20 +363,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 borderRadius: (size * 0.66) / 2,
                 borderWidth: strokeWidth,
                 borderColor: color,
-                borderRightColor: 'transparent',
-              }}
-            />
-            <View
-              style={{
-                width: size * 0.22,
-                height: size * 0.22,
-                borderTopWidth: strokeWidth * 1.2,
-                borderRightWidth: strokeWidth * 1.2,
-                borderColor: color,
-                transform: [{ rotate: '45deg' }],
-                position: 'absolute',
-                top: size * 0.14,
-                right: size * 0.18,
               }}
             />
           </View>
@@ -541,34 +377,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 height: size * 0.5,
                 borderRightWidth: strokeWidth * 1.3,
                 borderBottomWidth: strokeWidth * 1.3,
-                borderColor: color,
-                transform: [{ rotate: '45deg' }],
-                marginBottom: size * 0.08,
-              }}
-            />
-          </View>
-        );
-
-      case 'double-check':
-        return (
-          <View style={[styles.center, { width: size, height: size, flexDirection: 'row' }]}>
-            <View
-              style={{
-                width: size * 0.24,
-                height: size * 0.44,
-                borderRightWidth: strokeWidth * 1.2,
-                borderBottomWidth: strokeWidth * 1.2,
-                borderColor: color,
-                transform: [{ rotate: '45deg' }],
-                marginRight: -size * 0.06,
-              }}
-            />
-            <View
-              style={{
-                width: size * 0.24,
-                height: size * 0.44,
-                borderRightWidth: strokeWidth * 1.2,
-                borderBottomWidth: strokeWidth * 1.2,
                 borderColor: color,
                 transform: [{ rotate: '45deg' }],
               }}
@@ -586,44 +394,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 borderRadius: (size * 0.78) / 2,
                 borderWidth: strokeWidth,
                 borderColor: color,
-                position: 'absolute',
-              }}
-            />
-            {/* Hour hand */}
-            <View
-              style={{
-                width: strokeWidth,
-                height: size * 0.24,
-                backgroundColor: color,
-                position: 'absolute',
-                top: size * 0.28,
-              }}
-            />
-            {/* Minute hand */}
-            <View
-              style={{
-                width: size * 0.24,
-                height: strokeWidth,
-                backgroundColor: color,
-                position: 'absolute',
-                right: size * 0.28,
-              }}
-            />
-          </View>
-        );
-
-      case 'chevron-right':
-        return (
-          <View style={[styles.center, { width: size, height: size }]}>
-            <View
-              style={{
-                width: size * 0.34,
-                height: size * 0.34,
-                borderTopWidth: strokeWidth * 1.2,
-                borderRightWidth: strokeWidth * 1.2,
-                borderColor: color,
-                transform: [{ rotate: '45deg' }],
-                marginRight: size * 0.08,
               }}
             />
           </View>
@@ -637,9 +407,8 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 width: size * 0.65,
                 height: strokeWidth * 1.2,
                 backgroundColor: color,
-                borderRadius: strokeWidth,
-                position: 'absolute',
                 transform: [{ rotate: '45deg' }],
+                position: 'absolute',
               }}
             />
             <View
@@ -647,9 +416,8 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 width: size * 0.65,
                 height: strokeWidth * 1.2,
                 backgroundColor: color,
-                borderRadius: strokeWidth,
-                position: 'absolute',
                 transform: [{ rotate: '-45deg' }],
+                position: 'absolute',
               }}
             />
           </View>
@@ -666,57 +434,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 borderRightWidth: strokeWidth * 1.3,
                 borderColor: color,
                 transform: [{ rotate: '45deg' }],
-                marginLeft: -size * 0.1,
-              }}
-            />
-            <View
-              style={{
-                width: size * 0.58,
-                height: strokeWidth * 1.3,
-                backgroundColor: color,
-                borderRadius: strokeWidth,
-                position: 'absolute',
-              }}
-            />
-          </View>
-        );
-
-      case 'mic':
-        return (
-          <View style={[styles.center, { width: size, height: size }]}>
-            {/* Capsule */}
-            <View
-              style={{
-                width: size * 0.32,
-                height: size * 0.48,
-                borderRadius: size * 0.16,
-                backgroundColor: color,
-                position: 'absolute',
-                top: size * 0.1,
-              }}
-            />
-            {/* Arch Holder */}
-            <View
-              style={{
-                width: size * 0.54,
-                height: size * 0.36,
-                borderBottomLeftRadius: size * 0.27,
-                borderBottomRightRadius: size * 0.27,
-                borderWidth: strokeWidth,
-                borderColor: color,
-                borderTopWidth: 0,
-                position: 'absolute',
-                top: size * 0.28,
-              }}
-            />
-            {/* Stand */}
-            <View
-              style={{
-                width: strokeWidth,
-                height: size * 0.18,
-                backgroundColor: color,
-                position: 'absolute',
-                bottom: size * 0.12,
               }}
             />
           </View>
@@ -725,7 +442,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
       case 'user':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
-            {/* Head */}
             <View
               style={{
                 width: size * 0.34,
@@ -733,111 +449,6 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 borderRadius: (size * 0.34) / 2,
                 borderWidth: strokeWidth,
                 borderColor: color,
-                position: 'absolute',
-                top: size * 0.12,
-              }}
-            />
-            {/* Shoulder Curve */}
-            <View
-              style={{
-                width: size * 0.62,
-                height: size * 0.32,
-                borderTopLeftRadius: size * 0.31,
-                borderTopRightRadius: size * 0.31,
-                borderWidth: strokeWidth,
-                borderColor: color,
-                borderBottomWidth: 0,
-                position: 'absolute',
-                bottom: size * 0.12,
-              }}
-            />
-          </View>
-        );
-
-      case 'storage':
-        return (
-          <View style={[styles.center, { width: size, height: size }]}>
-            <View
-              style={{
-                width: size * 0.72,
-                height: size * 0.28,
-                borderRadius: size * 0.08,
-                borderWidth: strokeWidth,
-                borderColor: color,
-                position: 'absolute',
-                top: size * 0.16,
-              }}
-            />
-            <View
-              style={{
-                width: size * 0.72,
-                height: size * 0.28,
-                borderRadius: size * 0.08,
-                borderWidth: strokeWidth,
-                borderColor: color,
-                position: 'absolute',
-                bottom: size * 0.16,
-              }}
-            />
-          </View>
-        );
-
-      case 'info':
-        return (
-          <View style={[styles.center, { width: size, height: size }]}>
-            <View
-              style={{
-                width: size * 0.76,
-                height: size * 0.76,
-                borderRadius: (size * 0.76) / 2,
-                borderWidth: strokeWidth,
-                borderColor: color,
-                position: 'absolute',
-              }}
-            />
-            <View
-              style={{
-                width: strokeWidth * 1.2,
-                height: strokeWidth * 1.2,
-                borderRadius: (strokeWidth * 1.2) / 2,
-                backgroundColor: color,
-                position: 'absolute',
-                top: size * 0.26,
-              }}
-            />
-            <View
-              style={{
-                width: strokeWidth * 1.2,
-                height: size * 0.24,
-                backgroundColor: color,
-                borderRadius: strokeWidth,
-                position: 'absolute',
-                bottom: size * 0.26,
-              }}
-            />
-          </View>
-        );
-
-      case 'pin':
-        return (
-          <View style={[styles.center, { width: size, height: size }]}>
-            <View
-              style={{
-                width: size * 0.32,
-                height: size * 0.38,
-                borderRadius: size * 0.06,
-                backgroundColor: color,
-                position: 'absolute',
-                top: size * 0.16,
-              }}
-            />
-            <View
-              style={{
-                width: strokeWidth,
-                height: size * 0.32,
-                backgroundColor: color,
-                position: 'absolute',
-                bottom: size * 0.12,
               }}
             />
           </View>
@@ -846,29 +457,12 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
       case 'trash':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
-            {/* Lid Bar */}
-            <View
-              style={{
-                width: size * 0.68,
-                height: strokeWidth * 1.2,
-                backgroundColor: color,
-                borderRadius: strokeWidth,
-                position: 'absolute',
-                top: size * 0.22,
-              }}
-            />
-            {/* Can Body */}
             <View
               style={{
                 width: size * 0.52,
                 height: size * 0.48,
                 borderWidth: strokeWidth,
                 borderColor: color,
-                borderTopWidth: 0,
-                borderBottomLeftRadius: size * 0.08,
-                borderBottomRightRadius: size * 0.08,
-                position: 'absolute',
-                bottom: size * 0.16,
               }}
             />
           </View>

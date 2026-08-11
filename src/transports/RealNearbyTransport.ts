@@ -59,16 +59,18 @@ export class RealNearbyTransport implements MessagingTransport {
   private isAdvertising: boolean = false;
 
   // Active Sessions & Mappings
+  // sessionsByEndpoint: key = endpointId (transport channel) -> EndpointSession
   private sessionsByEndpoint: Map<string, EndpointSession> = new Map();
+  // endpointByPeerId: key = userId (persistent LinkUp identity) -> endpointId
   private endpointByPeerId: Map<string, string> = new Map();
   private processedMessageIds: Set<string> = new Set();
 
-  // File Transfer Payload Mappings (PayloadID <-> MessageID / Metadata)
+  // File Transfer Payload Mappings
   private payloadToMessageId: Map<number, string> = new Map();
   private pendingAttachmentsByPayloadId: Map<number, PendingAttachment> = new Map();
   private pendingAttachmentsByEndpoint: Map<string, PendingAttachment> = new Map();
 
-  // Offline Message Queues per Peer
+  // Offline Message Queues per Peer (keyed by persistent userId)
   private offlineQueues: Map<string, Message[]> = new Map();
 
   async initialize(): Promise<void> {
@@ -92,11 +94,11 @@ export class RealNearbyTransport implements MessagingTransport {
 
     const hasPerms = await permissionService.requestNearbyPermissions();
     if (!hasPerms) {
-      logger.warn('RealTransport', 'Nearby Android permissions denied by user');
+      logger.warn('RealTransport', '[CONNECTION] Nearby Android permissions denied by user');
     }
 
     await keyStoreService.getOrInitializeIdentityKeyPair();
-    logger.info('RealTransport', 'Initialized real Android P2P nearby transport engine with AEAD encryption');
+    logger.info('RealTransport', '[CONNECTION] Initialized real Android P2P transport engine with AEAD encryption');
   }
 
   private setupNativeListeners(): void {
@@ -104,7 +106,7 @@ export class RealNearbyTransport implements MessagingTransport {
 
     // 1. Peer Discovered
     this.eventEmitter.addListener('onPeerDiscovered', (event: { endpointId: string; endpointName: string }) => {
-      logger.info('RealTransport', `Discovered raw nearby endpoint: ${event.endpointId} (${event.endpointName})`);
+      logger.info('RealTransport', `[CONNECTION] Discovered nearby endpoint=${event.endpointId} name=${event.endpointName}`);
       const peer: NearbyPeer = {
         id: event.endpointId,
         deviceId: event.endpointId,
@@ -124,7 +126,7 @@ export class RealNearbyTransport implements MessagingTransport {
 
     // 2. Peer Lost
     this.eventEmitter.addListener('onPeerLost', (event: { endpointId: string }) => {
-      logger.info('RealTransport', `Lost nearby endpoint: ${event.endpointId}`);
+      logger.info('RealTransport', `[CONNECTION] Lost nearby endpoint=${event.endpointId}`);
       if (this.peerLostCallbacks.length > 0) {
         this.peerLostCallbacks.forEach((cb) => cb(event.endpointId));
       }
@@ -134,20 +136,23 @@ export class RealNearbyTransport implements MessagingTransport {
     this.eventEmitter.addListener(
       'onConnectionInitiated',
       async (event: { endpointId: string; endpointName: string; isIncoming: boolean }) => {
-        logger.info('RealTransport', `Connection initiated with ${event.endpointId} (${event.isIncoming ? 'Incoming' : 'Outgoing'})`);
+        logger.info(
+          'RealTransport',
+          `[CONNECTION] Connection initiated with endpoint=${event.endpointId} direction=${event.isIncoming ? 'incoming' : 'outgoing'}`
+        );
         try {
           if (LinkUpNearbyModule) {
             await LinkUpNearbyModule.acceptConnection(event.endpointId);
           }
         } catch (err) {
-          logger.error('RealTransport', 'Failed to accept native connection:', err);
+          logger.error('RealTransport', '[CONNECTION] Failed to accept native connection:', err);
         }
       }
     );
 
     // 4. Connection Result
     this.eventEmitter.addListener('onConnectionResult', async (event: { endpointId: string; status: string }) => {
-      logger.info('RealTransport', `Connection result for ${event.endpointId}: ${event.status}`);
+      logger.info('RealTransport', `[CONNECTION] Connection result endpoint=${event.endpointId} status=${event.status}`);
       if (event.status === 'SUCCESS') {
         connectionManager.handlePeerConnected(event.endpointId);
         await this.performHandshake(event.endpointId);
@@ -158,7 +163,7 @@ export class RealNearbyTransport implements MessagingTransport {
 
     // 5. Endpoint Disconnected
     this.eventEmitter.addListener('onDisconnected', (event: { endpointId: string }) => {
-      logger.info('RealTransport', `Endpoint disconnected: ${event.endpointId}`);
+      logger.info('RealTransport', `[CONNECTION] Endpoint disconnected endpoint=${event.endpointId}`);
       this.handleEndpointDisconnected(event.endpointId);
     });
 
@@ -171,7 +176,7 @@ export class RealNearbyTransport implements MessagingTransport {
     this.eventEmitter.addListener(
       'onFilePayloadReceived',
       (event: { endpointId: string; payloadId: number; filePath: string }) => {
-        logger.info('RealTransport', `Received raw file payload ${event.payloadId} at ${event.filePath}`);
+        logger.info('RealTransport', `[RECEIVE] Received raw file payload=${event.payloadId} at ${event.filePath}`);
         this.handleIncomingFilePayload(event.endpointId, event.payloadId, event.filePath);
       }
     );
@@ -193,6 +198,15 @@ export class RealNearbyTransport implements MessagingTransport {
     );
   }
 
+  getPeerPublicKey(peerId: string): string | undefined {
+    const endpointId = this.endpointByPeerId.get(peerId) || peerId;
+    const session = this.sessionsByEndpoint.get(endpointId);
+    if (session?.publicKey) return session.publicKey;
+
+    const secSession = secureMessagingService.getSession(peerId);
+    return secSession?.peerPublicKey;
+  }
+
   async startDiscovery(): Promise<void> {
     if (this.isDiscovering || !LinkUpNearbyModule) return;
     try {
@@ -205,9 +219,9 @@ export class RealNearbyTransport implements MessagingTransport {
       await LinkUpNearbyModule.startDiscovery(SERVICE_ID);
       this.isDiscovering = true;
 
-      logger.info('RealTransport', 'Started real advertising & discovery scanner');
+      logger.info('RealTransport', '[CONNECTION] Started real P2P advertising & discovery');
     } catch (error) {
-      logger.error('RealTransport', 'Failed to start real discovery/advertising:', error);
+      logger.error('RealTransport', '[CONNECTION] Failed to start discovery:', error);
     }
   }
 
@@ -222,9 +236,9 @@ export class RealNearbyTransport implements MessagingTransport {
         await LinkUpNearbyModule.stopAdvertising();
         this.isAdvertising = false;
       }
-      logger.info('RealTransport', 'Stopped real advertising & discovery');
+      logger.info('RealTransport', '[CONNECTION] Stopped advertising & discovery');
     } catch (error) {
-      logger.error('RealTransport', 'Failed to stop discovery:', error);
+      logger.error('RealTransport', '[CONNECTION] Failed to stop discovery:', error);
     }
   }
 
@@ -239,10 +253,10 @@ export class RealNearbyTransport implements MessagingTransport {
       const { user } = await identityService.getOrInitializeIdentity();
       const displayName = user?.displayName || 'LinkUp User';
 
-      logger.info('RealTransport', `Requesting real native connection to ${endpointId}`);
+      logger.info('RealTransport', `[CONNECTION] Requesting native connection peerId=${peerId} endpointId=${endpointId}`);
       await LinkUpNearbyModule.requestConnection(endpointId, displayName);
     } catch (error) {
-      logger.error('RealTransport', `Failed to connect to ${peerId}:`, error);
+      logger.error('RealTransport', `[CONNECTION] Failed to connect to ${peerId}:`, error);
     }
   }
 
@@ -253,7 +267,7 @@ export class RealNearbyTransport implements MessagingTransport {
       await LinkUpNearbyModule.disconnect(endpointId);
       this.handleEndpointDisconnected(endpointId);
     } catch (error) {
-      logger.error('RealTransport', `Failed to disconnect ${peerId}:`, error);
+      logger.error('RealTransport', `[CONNECTION] Failed to disconnect ${peerId}:`, error);
     }
   }
 
@@ -273,64 +287,56 @@ export class RealNearbyTransport implements MessagingTransport {
 
     const packet = createPacket('HELLO', generateId('pkt'), user.id, 'all', helloPayload);
     await this.sendRawPacket(endpointId, packet);
-    logger.info('RealTransport', `Sent HELLO handshake packet to ${endpointId} with public key`);
+    logger.info('RealTransport', `[HANDSHAKE] Sent HELLO packet to endpoint=${endpointId} userId=${user.id} pubKey=${keyPair.publicKey.substring(0, 16)}...`);
   }
 
   async sendMessage(peerId: string, message: Message): Promise<void> {
-    const endpointId = this.endpointByPeerId.get(peerId) || peerId;
-    const session = this.sessionsByEndpoint.get(endpointId);
+    const endpointId = this.endpointByPeerId.get(peerId);
+    const session = endpointId ? this.sessionsByEndpoint.get(endpointId) : undefined;
 
-    // If disconnected, queue message locally
-    if (!session || session.status !== 'connected') {
-      logger.info('RealTransport', `Peer ${peerId} is offline. Queueing message ${message.id} locally.`);
+    // If peer is disconnected or no active Nearby transport endpoint exists, queue message locally
+    if (!endpointId || !session || session.status !== 'connected') {
+      logger.info('RealTransport', `[QUEUE] Peer ${peerId} offline/disconnected. Queueing message ${message.id}`);
       const queue = this.offlineQueues.get(peerId) || [];
-      this.offlineQueues.set(peerId, [...queue, message]);
-      this.notifyDeliveryStatus(message.id, 'sending');
+      this.offlineQueues.set(peerId, [...queue.filter((m) => m.id !== message.id), message]);
+      this.notifyDeliveryStatus(message.id, 'queued');
       return;
     }
 
     const { user } = await identityService.getOrInitializeIdentity();
 
-    // Check if secure AEAD session is available
+    // Check if secure AEAD session is active
     if (secureMessagingService.isSessionSecured(peerId)) {
       const encryptedPayload = secureMessagingService.encryptOutgoingMessage(peerId, message);
       if (encryptedPayload) {
         const packet = createPacket('ENCRYPTED_MESSAGE', generateId('pkt'), user.id, peerId, encryptedPayload);
-        this.notifyDeliveryStatus(message.id, 'sent');
         const success = await this.sendRawPacket(endpointId, packet);
         if (success) {
-          this.notifyDeliveryStatus(message.id, 'delivered');
+          logger.info('RealTransport', `[SEND] ENCRYPTED_MESSAGE sent successfully messageId=${message.id} peerId=${peerId} status=sent`);
+          this.notifyDeliveryStatus(message.id, 'sent');
         } else {
+          logger.warn('RealTransport', `[SEND] Failed to send bytes for message ${message.id}`);
           this.notifyDeliveryStatus(message.id, 'failed');
         }
         return;
       }
     }
 
-    // Fallback unencrypted if session not yet secured
-    const msgPayload: MessagePayload = {
-      messageId: message.id,
-      conversationId: message.conversationId,
-      senderId: user.id,
-      receiverId: peerId,
-      content: message.content || message.text || '',
-      timestamp: message.timestamp,
-    };
-
-    const packet = createPacket('MESSAGE', generateId('pkt'), user.id, peerId, msgPayload);
-    this.notifyDeliveryStatus(message.id, 'sent');
-
-    const success = await this.sendRawPacket(endpointId, packet);
-    if (success) {
-      this.notifyDeliveryStatus(message.id, 'delivered');
-    } else {
-      this.notifyDeliveryStatus(message.id, 'failed');
-    }
+    // If session is not ready, queue message locally
+    logger.warn('RealTransport', `[QUEUE] Secure session not active for peer ${peerId}. Queueing message ${message.id}`);
+    const queue = this.offlineQueues.get(peerId) || [];
+    this.offlineQueues.set(peerId, [...queue.filter((m) => m.id !== message.id), message]);
+    this.notifyDeliveryStatus(message.id, 'queued');
   }
 
   async sendAttachment(peerId: string, message: Message, filePath: string): Promise<void> {
     if (!LinkUpNearbyModule) return;
-    const endpointId = this.endpointByPeerId.get(peerId) || peerId;
+    const endpointId = this.endpointByPeerId.get(peerId);
+    if (!endpointId) {
+      this.notifyDeliveryStatus(message.id, 'queued');
+      return;
+    }
+
     const { user } = await identityService.getOrInitializeIdentity();
 
     const headerPayload: AttachmentHeaderPayload = {
@@ -352,10 +358,10 @@ export class RealNearbyTransport implements MessagingTransport {
       const payloadId: number = await LinkUpNearbyModule.sendFile(endpointId, filePath);
       if (payloadId) {
         this.payloadToMessageId.set(payloadId, message.id);
-        logger.info('RealTransport', `Native file transfer started for message ${message.id} (PayloadID: ${payloadId})`);
+        logger.info('RealTransport', `[SEND] File transfer started messageId=${message.id} payloadId=${payloadId}`);
       }
     } catch (err) {
-      logger.error('RealTransport', `Failed to send file attachment over P2P:`, err);
+      logger.error('RealTransport', '[SEND] Failed to send file attachment over P2P:', err);
       this.notifyDeliveryStatus(message.id, 'failed');
     }
   }
@@ -367,7 +373,7 @@ export class RealNearbyTransport implements MessagingTransport {
       await LinkUpNearbyModule.sendBytes(endpointId, jsonString);
       return true;
     } catch (error) {
-      logger.error('RealTransport', `Error sending packet to ${endpointId}:`, error);
+      logger.error('RealTransport', `[SEND_BYTES] Error sending packet to ${endpointId}:`, error);
       return false;
     }
   }
@@ -376,7 +382,7 @@ export class RealNearbyTransport implements MessagingTransport {
     const packet = parseAndValidatePacket(rawPayloadString);
     if (!packet) return;
 
-    logger.info('RealTransport', `Received packet type "${packet.type}" from ${endpointId}`);
+    logger.info('RealTransport', `[PACKET] Received type=${packet.type} id=${packet.id} from endpoint=${endpointId}`);
 
     switch (packet.type) {
       case 'HELLO':
@@ -427,9 +433,9 @@ export class RealNearbyTransport implements MessagingTransport {
         this.pendingAttachmentsByPayloadId.set(header.payloadId, pending);
       }
       this.pendingAttachmentsByEndpoint.set(endpointId, pending);
-      logger.info('RealTransport', `Registered incoming attachment header for message ${header.messageId}`);
+      logger.info('RealTransport', `[RECEIVE] Attachment header registered messageId=${header.messageId}`);
     } catch (err) {
-      logger.error('RealTransport', 'Failed to parse ATTACHMENT_HEADER packet:', err);
+      logger.error('RealTransport', '[RECEIVE] Failed to parse ATTACHMENT_HEADER packet:', err);
     }
   }
 
@@ -483,15 +489,22 @@ export class RealNearbyTransport implements MessagingTransport {
       };
 
       this.sessionsByEndpoint.set(endpointId, session);
+      // Primary routing map: userId -> endpointId
       this.endpointByPeerId.set(payload.userId, endpointId);
-      this.endpointByPeerId.set(endpointId, endpointId);
 
       connectionManager.handlePeerConnected(payload.userId, payload.publicKey);
-      connectionManager.handlePeerConnected(endpointId, payload.publicKey);
 
-      // Establish secure AEAD key exchange if peer provided public key
+      const { user, identity } = await identityService.getOrInitializeIdentity();
+      const keyPair = await keyStoreService.getOrInitializeIdentityKeyPair();
+
+      // Initiate or complete secure session derivation
       if (payload.publicKey) {
-        await secureMessagingService.initiateSecureSession(payload.userId, payload.publicKey);
+        await secureMessagingService.initiateSecureSession(
+          payload.userId,
+          payload.publicKey,
+          user.id,
+          keyPair.publicKey
+        );
       }
 
       const peer: NearbyPeer = {
@@ -507,15 +520,13 @@ export class RealNearbyTransport implements MessagingTransport {
         signalStrength: 'excellent',
         rssi: -45,
         lastSeen: Date.now(),
+        publicKey: payload.publicKey,
       };
 
       connectionManager.registerPeer(peer);
       this.notifyPeerDiscovered(peer);
 
       // Reply with HELLO_ACK
-      const { user, identity } = await identityService.getOrInitializeIdentity();
-      const keyPair = await keyStoreService.getOrInitializeIdentityKeyPair();
-
       const ackPayload: HelloPayload = {
         userId: user.id,
         displayName: user.displayName || user.name,
@@ -529,10 +540,12 @@ export class RealNearbyTransport implements MessagingTransport {
       const ackPacket = createPacket('HELLO_ACK', generateId('pkt'), user.id, payload.userId, ackPayload);
       await this.sendRawPacket(endpointId, ackPacket);
 
+      logger.info('RealTransport', `[HANDSHAKE] Completed HELLO exchange with userId=${payload.userId} endpointId=${endpointId}`);
+
       // Drain offline queue if any messages were pending for this peer
       this.drainOfflineQueue(payload.userId);
     } catch (err) {
-      logger.error('RealTransport', 'Error processing HELLO packet:', err);
+      logger.error('RealTransport', '[HANDSHAKE] Error processing HELLO packet:', err);
     }
   }
 
@@ -550,15 +563,22 @@ export class RealNearbyTransport implements MessagingTransport {
       };
 
       this.sessionsByEndpoint.set(endpointId, session);
+      // Primary routing map: userId -> endpointId
       this.endpointByPeerId.set(payload.userId, endpointId);
-      this.endpointByPeerId.set(endpointId, endpointId);
 
       connectionManager.handlePeerConnected(payload.userId, payload.publicKey);
-      connectionManager.handlePeerConnected(endpointId, payload.publicKey);
 
-      // Establish secure AEAD key exchange if peer provided public key
+      const { user } = await identityService.getOrInitializeIdentity();
+      const keyPair = await keyStoreService.getOrInitializeIdentityKeyPair();
+
+      // Establish secure AEAD session
       if (payload.publicKey) {
-        await secureMessagingService.initiateSecureSession(payload.userId, payload.publicKey);
+        await secureMessagingService.initiateSecureSession(
+          payload.userId,
+          payload.publicKey,
+          user.id,
+          keyPair.publicKey
+        );
       }
 
       const peer: NearbyPeer = {
@@ -574,15 +594,18 @@ export class RealNearbyTransport implements MessagingTransport {
         signalStrength: 'excellent',
         rssi: -45,
         lastSeen: Date.now(),
+        publicKey: payload.publicKey,
       };
 
       connectionManager.registerPeer(peer);
       this.notifyPeerDiscovered(peer);
 
+      logger.info('RealTransport', `[HANDSHAKE] Completed HELLO_ACK exchange with userId=${payload.userId} endpointId=${endpointId}`);
+
       // Drain offline queue
       this.drainOfflineQueue(payload.userId);
     } catch (err) {
-      logger.error('RealTransport', 'Error processing HELLO_ACK packet:', err);
+      logger.error('RealTransport', '[HANDSHAKE] Error processing HELLO_ACK packet:', err);
     }
   }
 
@@ -592,13 +615,13 @@ export class RealNearbyTransport implements MessagingTransport {
       const decryptedMsg = secureMessagingService.decryptIncomingMessage(packet.senderId, payload);
 
       if (!decryptedMsg) {
-        logger.warn('RealTransport', `Dropped encrypted message ${payload.messageId}: decryption or verification failed`);
+        logger.warn('RealTransport', `[DECRYPT] Dropped encrypted messageId=${payload.messageId}: decryption/verification failed`);
         return;
       }
 
       this.notifyMessageReceived(decryptedMsg);
 
-      // Send MESSAGE_ACK back to sender
+      // Send MESSAGE_ACK back to sender over native channel
       const ackPayload: MessageAckPayload = {
         messageId: payload.messageId,
         conversationId: decryptedMsg.conversationId,
@@ -607,8 +630,9 @@ export class RealNearbyTransport implements MessagingTransport {
       const { user } = await identityService.getOrInitializeIdentity();
       const ackPacket = createPacket('MESSAGE_ACK', generateId('pkt'), user.id, packet.senderId, ackPayload);
       await this.sendRawPacket(endpointId, ackPacket);
+      logger.info('RealTransport', `[ACK] Sent MESSAGE_ACK for messageId=${payload.messageId} to endpoint=${endpointId}`);
     } catch (err) {
-      logger.error('RealTransport', 'Error processing encrypted message packet:', err);
+      logger.error('RealTransport', '[DECRYPT] Error processing encrypted message packet:', err);
     }
   }
 
@@ -618,7 +642,7 @@ export class RealNearbyTransport implements MessagingTransport {
 
       // Duplicate protection
       if (this.processedMessageIds.has(payload.messageId)) {
-        logger.info('RealTransport', `Duplicate message packet ignored: ${payload.messageId}`);
+        logger.info('RealTransport', `[RECEIVE] Duplicate message packet ignored: ${payload.messageId}`);
         return;
       }
       this.processedMessageIds.add(payload.messageId);
@@ -648,17 +672,19 @@ export class RealNearbyTransport implements MessagingTransport {
       const { user } = await identityService.getOrInitializeIdentity();
       const ackPacket = createPacket('MESSAGE_ACK', generateId('pkt'), user.id, payload.senderId, ackPayload);
       await this.sendRawPacket(endpointId, ackPacket);
+      logger.info('RealTransport', `[ACK] Sent MESSAGE_ACK for unencrypted messageId=${payload.messageId} to endpoint=${endpointId}`);
     } catch (err) {
-      logger.error('RealTransport', 'Error processing incoming message packet:', err);
+      logger.error('RealTransport', '[RECEIVE] Error processing incoming message packet:', err);
     }
   }
 
   private handleMessageAckPacket(packet: LinkUpPacket): void {
     try {
       const payload: MessageAckPayload = JSON.parse(packet.payload);
+      logger.info('RealTransport', `[ACK] Received MESSAGE_ACK messageId=${payload.messageId} status=${payload.status}`);
       this.notifyDeliveryStatus(payload.messageId, payload.status);
     } catch (err) {
-      logger.error('RealTransport', 'Error processing MESSAGE_ACK packet:', err);
+      logger.error('RealTransport', '[ACK] Error processing MESSAGE_ACK packet:', err);
     }
   }
 
@@ -666,7 +692,7 @@ export class RealNearbyTransport implements MessagingTransport {
     const queue = this.offlineQueues.get(peerId);
     if (!queue || queue.length === 0) return;
 
-    logger.info('RealTransport', `Draining ${queue.length} offline queued messages for ${peerId}`);
+    logger.info('RealTransport', `[QUEUE] Draining ${queue.length} offline queued messages for peerId=${peerId}`);
     this.offlineQueues.delete(peerId);
 
     for (const msg of queue) {
@@ -677,13 +703,15 @@ export class RealNearbyTransport implements MessagingTransport {
   private handleEndpointDisconnected(endpointId: string): void {
     const session = this.sessionsByEndpoint.get(endpointId);
     if (session) {
+      const peerId = session.peerId;
+      logger.info('RealTransport', `[CONNECTION] Disconnecting session endpointId=${endpointId} peerId=${peerId}`);
       session.status = 'disconnected';
-      secureMessagingService.invalidateSession(session.peerId);
-      connectionManager.handlePeerDisconnected(session.peerId);
-      connectionManager.handlePeerDisconnected(endpointId);
+
+      secureMessagingService.invalidateSession(peerId);
+      connectionManager.handlePeerDisconnected(peerId);
 
       const peer: NearbyPeer = {
-        id: session.peerId,
+        id: peerId,
         deviceId: endpointId,
         name: session.displayName,
         displayName: session.displayName,
@@ -698,8 +726,7 @@ export class RealNearbyTransport implements MessagingTransport {
       };
       this.notifyPeerDiscovered(peer);
       this.sessionsByEndpoint.delete(endpointId);
-      this.endpointByPeerId.delete(session.peerId);
-      this.endpointByPeerId.delete(endpointId);
+      this.endpointByPeerId.delete(peerId);
     }
   }
 
@@ -758,7 +785,7 @@ export class RealNearbyTransport implements MessagingTransport {
     this.messageReceivedCallbacks = [];
     this.deliveryStatusCallbacks = [];
     this.payloadProgressCallbacks = [];
-    logger.info('RealTransport', 'Real transport engine destroyed');
+    logger.info('RealTransport', '[CONNECTION] Real transport engine destroyed');
   }
 }
 

@@ -54,6 +54,9 @@ class LocalDatabaseService {
       'message_attachments',
       'groups',
       'group_members',
+      'group_messages',
+      'group_call_history',
+      'group_call_participants',
       'offline_queue',
       'transfers',
       'call_history',
@@ -72,6 +75,9 @@ class LocalDatabaseService {
       await this.execute('CREATE TABLE IF NOT EXISTS message_attachments (id TEXT PRIMARY KEY, message_id TEXT NOT NULL, file_name TEXT, mime_type TEXT, file_size INTEGER, local_path TEXT, content_uri TEXT, sha256 TEXT, transfer_id TEXT, status TEXT, created_at INTEGER, updated_at INTEGER)');
       await this.execute('CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, avatar_path TEXT, creator_id TEXT NOT NULL, created_at INTEGER, updated_at INTEGER)');
       await this.execute('CREATE TABLE IF NOT EXISTS group_members (group_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT DEFAULT "MEMBER", joined_at INTEGER, PRIMARY KEY (group_id, user_id))');
+      await this.execute('CREATE TABLE IF NOT EXISTS group_messages (id TEXT PRIMARY KEY UNIQUE NOT NULL, group_id TEXT NOT NULL, sender_id TEXT NOT NULL, receiver_id TEXT, type TEXT DEFAULT "text", text TEXT, content TEXT, status TEXT DEFAULT "pending", reply_to_message_id TEXT, timestamp INTEGER NOT NULL, created_at INTEGER, updated_at INTEGER)');
+      await this.execute('CREATE TABLE IF NOT EXISTS group_call_history (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, type TEXT NOT NULL, initiator_id TEXT NOT NULL, started_at INTEGER, ended_at INTEGER, duration INTEGER DEFAULT 0, status TEXT, created_at INTEGER)');
+      await this.execute('CREATE TABLE IF NOT EXISTS group_call_participants (call_id TEXT NOT NULL, user_id TEXT NOT NULL, joined_at INTEGER, left_at INTEGER, PRIMARY KEY (call_id, user_id))');
       await this.execute('CREATE TABLE IF NOT EXISTS offline_queue (id TEXT PRIMARY KEY, message_id TEXT NOT NULL, conversation_id TEXT, payload TEXT NOT NULL, attempts INTEGER DEFAULT 0, status TEXT DEFAULT "queued", created_at INTEGER, updated_at INTEGER)');
       await this.execute('CREATE TABLE IF NOT EXISTS transfers (id TEXT PRIMARY KEY, message_id TEXT, peer_id TEXT NOT NULL, file_name TEXT, mime_type TEXT, file_size INTEGER, bytes_transferred INTEGER DEFAULT 0, sha256 TEXT, local_path TEXT, direction TEXT, status TEXT, created_at INTEGER, updated_at INTEGER)');
       await this.execute('CREATE TABLE IF NOT EXISTS call_history (id TEXT PRIMARY KEY, peer_id TEXT NOT NULL, type TEXT NOT NULL, direction TEXT NOT NULL, start_time INTEGER, end_time INTEGER, duration INTEGER DEFAULT 0, status TEXT, created_at INTEGER)');
@@ -83,6 +89,9 @@ class LocalDatabaseService {
       await this.execute('CREATE INDEX IF NOT EXISTS idx_messages_conv_id ON messages(conversation_id)');
       await this.execute('CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages(timestamp)');
       await this.execute('CREATE INDEX IF NOT EXISTS idx_contacts_device_id ON contacts(device_id)');
+      await this.execute('CREATE INDEX IF NOT EXISTS idx_group_messages_group_id ON group_messages(group_id)');
+      await this.execute('CREATE INDEX IF NOT EXISTS idx_group_messages_timestamp ON group_messages(timestamp)');
+      await this.execute('CREATE INDEX IF NOT EXISTS idx_group_call_history_group_id ON group_call_history(group_id)');
     } else {
       tableNames.forEach((t) => {
         if (!this.testDbRows.has(t)) {

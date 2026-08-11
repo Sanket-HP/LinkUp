@@ -63,6 +63,10 @@ export interface NearbyPeer {
   rssi: number;
   lastSeen: number;
   publicKey?: string;
+  endpointId?: string;
+  userId?: string;
+  discoveredAt?: number;
+  updatedAt?: number;
 }
 
 export interface Message {

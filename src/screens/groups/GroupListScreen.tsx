@@ -1,16 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import {
-  View,
-  FlatList,
-  StyleSheet,
-  TouchableOpacity,
-} from 'react-native';
+import { View, FlatList, StyleSheet, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { AppText } from '../../components/common/AppText';
 import { AppAvatar } from '../../components/common/AppAvatar';
-import { AppButton } from '../../components/common/AppButton';
 import { EmptyState } from '../../components/common/EmptyState';
 import { Icon } from '../../components/common/Icon';
 import { LinkUpGroup } from '../../models/groupTypes';
@@ -44,7 +38,7 @@ export const GroupListScreen: React.FC<Props> = ({ navigation }) => {
 
   const handleSelectGroup = (group: LinkUpGroup) => {
     triggerHaptic('light');
-    navigation.navigate('GroupProfile', { groupId: group.groupId });
+    navigation.navigate('GroupChat', { groupId: group.groupId });
   };
 
   const topPadding = Math.max(insets.top, 16);
@@ -86,7 +80,9 @@ export const GroupListScreen: React.FC<Props> = ({ navigation }) => {
               accessibilityLabel={`Group ${item.name}`}
               style={[styles.groupCard, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}
             >
-              <AppAvatar name={item.name} uri={item.avatar} size={50} />
+              <TouchableOpacity onPress={() => navigation.navigate('GroupProfile', { groupId: item.groupId })}>
+                <AppAvatar name={item.name} uri={item.avatar} size={50} />
+              </TouchableOpacity>
               <View style={{ marginLeft: spacing.sm, flex: 1 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <AppText variant="sm" weight="bold">
@@ -99,7 +95,7 @@ export const GroupListScreen: React.FC<Props> = ({ navigation }) => {
 
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
                   <AppText variant="xs" colorKey="textMuted" numberOfLines={1} style={{ flex: 1 }}>
-                    {item.lastMessage || `${item.members.length} members • Unlimited`}
+                    {item.lastMessage || `${item.members.length} members • Offline P2P`}
                   </AppText>
 
                   <View style={[styles.memberBadge, { backgroundColor: themeColors.surfaceVariant }]}>

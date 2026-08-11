@@ -5,6 +5,7 @@ import identityService from './IdentityService';
 import messagingService from './MessagingService';
 import storageService from './StorageService';
 import messageQueue from './MessageQueue';
+import contactService from '../contacts/services/ContactService';
 import { generateId } from '../utils/idGenerator';
 import { logger } from '../utils/logger';
 
@@ -13,11 +14,37 @@ class GroupService {
     try {
       const dbGroups = await groupRepository.getGroups();
       const result: LinkUpGroup[] = [];
+      const { user: currentUser } = await identityService.getOrInitializeIdentity();
 
       for (const g of dbGroups) {
         const members = await groupRepository.getGroupMembers(g.id);
         const owner = members.find((m) => m.role === 'OWNER');
         const admins = members.filter((m) => m.role === 'ADMIN' || m.role === 'OWNER').map((m) => m.userId);
+
+        const mappedMembers: GroupMember[] = [];
+        for (const m of members) {
+          let name = `User ${m.userId.slice(-4)}`;
+          let avatar = '';
+
+          if (m.userId === currentUser.id) {
+            name = currentUser.displayName || currentUser.name || 'Me';
+            avatar = currentUser.avatar || '';
+          } else {
+            const contact = await storageService.getContact(m.userId);
+            if (contact) {
+              name = (contact as any)?.profile?.displayName || (contact as any)?.displayName || (contact as any)?.profile?.username || name;
+              avatar = (contact as any)?.profile?.avatarUri || (contact as any)?.avatarPath || '';
+            }
+          }
+
+          mappedMembers.push({
+            userId: m.userId,
+            displayName: name,
+            avatar,
+            role: (m.role as GroupRole) || 'MEMBER',
+            joinedAt: m.joinedAt,
+          });
+        }
 
         result.push({
           groupId: g.id,
@@ -26,12 +53,8 @@ class GroupService {
           avatar: g.avatarPath || '',
           ownerId: owner ? owner.userId : g.creatorId,
           adminIds: admins,
-          members: members.map((m) => ({
-            userId: m.userId,
-            displayName: `User ${m.userId.slice(-4)}`,
-            role: (m.role as GroupRole) || 'MEMBER',
-            joinedAt: m.joinedAt,
-          })),
+          members: mappedMembers,
+          memberCount: mappedMembers.length,
           isPrivate: false,
           createdAt: g.createdAt,
           updatedAt: g.updatedAt,
@@ -56,8 +79,8 @@ class GroupService {
     return groups.find((g) => g.groupId === groupId) || null;
   }
 
-  async createGroup(name: string, description = '', isPrivate = false): Promise<LinkUpGroup> {
-    const user = identityService.getCurrentUser();
+  async createGroup(name: string, description = '', avatar = '', isPrivate = false): Promise<LinkUpGroup> {
+    const { user } = await identityService.getOrInitializeIdentity();
     const currentUserId = user?.id || 'usr_me';
     const groupId = 'grp_' + generateId('g');
 
@@ -65,7 +88,7 @@ class GroupService {
       id: groupId,
       name,
       description,
-      avatarPath: '',
+      avatarPath: avatar,
       creatorId: currentUserId,
       createdAt: Date.now(),
       updatedAt: Date.now(),
@@ -79,23 +102,25 @@ class GroupService {
     };
 
     await groupRepository.saveGroup(newGroup, [ownerMember]);
-    logger.info('GroupService', `Created group ${name} (${groupId}) in SQLite database.`);
+    logger.info('GroupService', `Created group ${name} (${groupId}) with avatar [${avatar}] in SQLite database.`);
 
     const linkUpGroup: LinkUpGroup = {
       groupId: newGroup.id,
       name: newGroup.name,
       description: newGroup.description || '',
-      avatar: '',
+      avatar,
       ownerId: currentUserId,
       adminIds: [currentUserId],
       members: [
         {
           userId: currentUserId,
-          displayName: user?.displayName || 'Me',
+          displayName: user?.displayName || user?.name || 'Me',
+          avatar: user?.avatar,
           role: 'OWNER',
           joinedAt: Date.now(),
         },
       ],
+      memberCount: 1,
       isPrivate,
       createdAt: newGroup.createdAt,
       updatedAt: newGroup.updatedAt,
@@ -112,13 +137,12 @@ class GroupService {
         throw new Error('Invalid group invite payload');
       }
 
-      const user = identityService.getCurrentUser();
+      const { user } = await identityService.getOrInitializeIdentity();
       const currentUserId = user?.id || 'usr_me';
 
       const existingGroups = await groupRepository.getGroups();
       let targetGroup = existingGroups.find((g) => g.id === invite.groupId);
 
-      // Sequence Step 1: Create Group in SQLite if missing
       if (!targetGroup) {
         targetGroup = {
           id: invite.groupId,
@@ -140,7 +164,6 @@ class GroupService {
         await groupRepository.saveGroup(targetGroup, [ownerMember]);
       }
 
-      // Sequence Step 2: Add current user as member & persist membership in SQLite
       const existingMembers = await groupRepository.getGroupMembers(invite.groupId);
       const isAlreadyMember = existingMembers.some((m) => m.userId === currentUserId);
 
@@ -154,7 +177,6 @@ class GroupService {
         await groupRepository.saveGroup(targetGroup, [...existingMembers, newMember]);
       }
 
-      // Sequence Step 3: Load group from SQLite and return
       const updatedGroup = await this.getGroup(invite.groupId);
       if (!updatedGroup) {
         throw new Error('Failed to load group after joining');
@@ -187,6 +209,12 @@ class GroupService {
 
   async removeMember(groupId: string, userId: string): Promise<void> {
     const members = await groupRepository.getGroupMembers(groupId);
+    const targetMember = members.find((m) => m.userId === userId);
+    if (targetMember?.role === 'OWNER') {
+      logger.warn('GroupService', 'Cannot remove group owner');
+      return;
+    }
+
     const updated = members.filter((m) => m.userId !== userId);
     const existingGroup = await groupRepository.getGroups();
     const target = existingGroup.find((g) => g.id === groupId);
@@ -198,7 +226,7 @@ class GroupService {
   async promoteToAdmin(groupId: string, userId: string): Promise<void> {
     const members = await groupRepository.getGroupMembers(groupId);
     const updated = members.map((m) => {
-      if (m.userId === userId) {
+      if (m.userId === userId && m.role !== 'OWNER') {
         return { ...m, role: 'ADMIN' };
       }
       return m;
@@ -210,8 +238,47 @@ class GroupService {
     }
   }
 
+  async demoteAdmin(groupId: string, userId: string): Promise<void> {
+    const members = await groupRepository.getGroupMembers(groupId);
+    const updated = members.map((m) => {
+      if (m.userId === userId && m.role === 'ADMIN') {
+        return { ...m, role: 'MEMBER' };
+      }
+      return m;
+    });
+    const existingGroup = await groupRepository.getGroups();
+    const target = existingGroup.find((g) => g.id === groupId);
+    if (target) {
+      await groupRepository.saveGroup(target, updated as any);
+    }
+  }
+
+  async leaveGroup(groupId: string): Promise<void> {
+    const { user } = await identityService.getOrInitializeIdentity();
+    await this.removeMember(groupId, user.id);
+  }
+
+  async transferOwnership(groupId: string, newOwnerId: string): Promise<void> {
+    const members = await groupRepository.getGroupMembers(groupId);
+    const updated = members.map((m) => {
+      if (m.userId === newOwnerId) {
+        return { ...m, role: 'OWNER' };
+      } else if (m.role === 'OWNER') {
+        return { ...m, role: 'ADMIN' };
+      }
+      return m;
+    });
+
+    const existingGroup = await groupRepository.getGroups();
+    const target = existingGroup.find((g) => g.id === groupId);
+    if (target) {
+      target.creatorId = newOwnerId;
+      await groupRepository.saveGroup(target, updated as any);
+    }
+  }
+
   async sendGroupMessage(groupId: string, text: string): Promise<Message> {
-    const user = identityService.getCurrentUser();
+    const { user } = await identityService.getOrInitializeIdentity();
     const currentUserId = user?.id || 'usr_me';
 
     const members = await groupRepository.getGroupMembers(groupId);
@@ -229,13 +296,10 @@ class GroupService {
       isOutgoing: true,
     };
 
-    // Step 1 & 2: Save canonical group message in SQLite messages table
     await storageService.saveMessage(message);
 
-    // Step 3: Determine reachable members (Exclude self delivery)
     const targetMembers = members.filter((m) => m.userId !== currentUserId);
 
-    // Controlled Batching (Batch size 20) for large group message delivery
     const batchSize = 20;
     for (let i = 0; i < targetMembers.length; i += batchSize) {
       const batch = targetMembers.slice(i, i + batchSize);
@@ -274,13 +338,16 @@ class GroupService {
 
   async generateGroupInvitePayload(groupId: string): Promise<string> {
     const group = await this.getGroup(groupId);
+    const { user } = await identityService.getOrInitializeIdentity();
+    const ownerId = group?.ownerId || user.id;
+
     const invite: GroupInvitePayload = {
       type: 'linkup-group-invite',
       groupId,
       name: group?.name || `LinkUp Group ${groupId}`,
       description: group?.description || '',
       avatar: group?.avatar || '',
-      ownerId: group?.ownerId || 'usr_owner',
+      ownerId,
       epochVersion: group?.epochVersion || 1,
       createdAt: group?.createdAt || Date.now(),
     };

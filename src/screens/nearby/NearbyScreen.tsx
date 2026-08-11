@@ -90,7 +90,11 @@ export const NearbyScreen: React.FC<Props> = ({ navigation }) => {
               <Icon name="nearby" size={14} color={themeColors.textMuted} style={{ marginRight: spacing.xs }} />
             )}
             <AppText variant="xs" colorKey="textSecondary">
-              {isScanning ? 'Scanning for nearby P2P nodes...' : 'Scan idle'}
+              {isScanning
+                ? `Scanning... (${peers.length} ${peers.length === 1 ? 'person' : 'people'} nearby)`
+                : peers.length > 0
+                ? `${peers.length} ${peers.length === 1 ? 'person' : 'people'} nearby`
+                : 'No people nearby'}
             </AppText>
           </View>
         </View>

@@ -17,6 +17,10 @@ export type RootStackParamList = {
   Groups: undefined;
   CreateGroup: undefined;
   GroupProfile: { groupId: string };
+  GroupChat: { groupId: string };
+  GroupVoiceCall: { groupId: string };
+  GroupVideoCall: { groupId: string };
+  GroupCallHistory: { groupId: string };
   Diagnostics: undefined;
   SecuritySettings: undefined;
   CallHistory: undefined;

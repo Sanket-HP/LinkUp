@@ -6,6 +6,8 @@ export type PacketType =
   | 'ENCRYPTED_MESSAGE'
   | 'MESSAGE'
   | 'MESSAGE_ACK'
+  | 'GROUP_MESSAGE'
+  | 'GROUP_MESSAGE_ACK'
   | 'ATTACHMENT_HEADER'
   | 'ATTACHMENT_ACK'
   | 'DELIVERY_RECEIPT'
@@ -73,6 +75,24 @@ export interface MessagePayload {
   content: string;
   timestamp: number;
   type?: string;
+}
+
+export interface GroupMessagePayload {
+  groupId: string;
+  messageId: string;
+  senderId: string;
+  senderName?: string;
+  senderAvatar?: string;
+  content: string;
+  type: 'text' | 'image' | 'file' | 'audio' | 'system';
+  attachment?: {
+    filePath?: string;
+    fileName?: string;
+    fileSize?: number;
+    mimeType?: string;
+    duration?: number;
+  };
+  timestamp: number;
 }
 
 export interface AttachmentHeaderPayload {

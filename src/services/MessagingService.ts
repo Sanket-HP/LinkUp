@@ -34,7 +34,7 @@ class MessagingService {
     onDeliveryStatusUpdate?: (messageId: string, status: DeliveryStatus) => void,
     onPayloadProgress?: (messageId: string, bytesTransferred: number, totalBytes: number) => void
   ): Promise<void> {
-    logger.info('MessagingService', 'Initializing production messaging service with persistent SQLite delivery queue & RealNearbyTransport');
+    logger.info('MessagingService', '[CONNECTION] Initializing production messaging service with persistent SQLite delivery queue & RealNearbyTransport');
     try {
       await messageQueue.loadPersistedQueue();
       await this.transport.initialize();
@@ -102,11 +102,11 @@ class MessagingService {
   }
 
   async sendMessage(peerId: string, message: Message, filePath?: string): Promise<void> {
-    logger.info('MessagingService', `Sending P2P message ${message.id} to ${peerId}`);
+    logger.info('MessagingService', `[SEND] Sending P2P message ${message.id} to ${peerId}`);
 
     // Step 1: Validate Peer
     if (trustService.getTrustLevel(peerId) === 'BLOCKED') {
-      logger.warn('MessagingService', `Cannot send message to blocked peer ${peerId}`);
+      logger.warn('MessagingService', `[SEND] Cannot send message to blocked peer ${peerId}`);
       await storageService.saveMessage({ ...message, status: 'failed' });
       return;
     }
@@ -114,10 +114,18 @@ class MessagingService {
     // Step 2 & 3: Check & Establish Secure AEAD Session if required
     if (!secureMessagingService.isSessionSecured(peerId)) {
       const contact = await storageService.getContact(peerId);
-      const peerPublicKey = contact?.deviceId || `key_${peerId}`;
+      const peerPublicKey = realNearbyTransport.getPeerPublicKey(peerId) || (contact as any)?.publicKey;
+
+      if (!peerPublicKey) {
+        logger.warn('MessagingService', `[QUEUE] Cannot initiate secure session for peer ${peerId}: missing public key. Queueing message.`);
+        await messageQueue.enqueue({ ...message, status: 'queued' });
+        await storageService.saveMessage({ ...message, status: 'queued' });
+        return;
+      }
+
       const session = await secureMessagingService.initiateSecureSession(peerId, peerPublicKey);
       if (!session || session.state !== 'SECURED') {
-        logger.warn('MessagingService', `Secure session establishment failed for peer ${peerId}. Queueing message locally.`);
+        logger.warn('MessagingService', `[QUEUE] Secure session establishment failed for peer ${peerId}. Queueing message locally.`);
         await messageQueue.enqueue({ ...message, status: 'queued' });
         await storageService.saveMessage({ ...message, status: 'queued' });
         return;
@@ -134,11 +142,8 @@ class MessagingService {
       } else {
         await this.transport.sendMessage(peerId, message);
       }
-
-      await messageQueue.updateMessageStatus(message.id, 'sent');
-      await storageService.saveMessage({ ...message, status: 'sent' });
     } catch (err) {
-      logger.error('MessagingService', `Error transmitting message ${message.id}:`, err);
+      logger.error('MessagingService', `[SEND] Error transmitting message ${message.id}:`, err);
       await messageQueue.enqueue(message);
       await messageQueue.incrementRetryCount(message.id);
       await storageService.saveMessage({ ...message, status: 'queued' });
@@ -146,7 +151,7 @@ class MessagingService {
   }
 
   async retryFailedMessage(message: Message): Promise<void> {
-    logger.info('MessagingService', `Manually retrying message ${message.id}`);
+    logger.info('MessagingService', `[QUEUE] Manually retrying message ${message.id}`);
     await messageQueue.enqueue({ ...message, status: 'queued', retryCount: 0 });
     await this.sendMessage(
       message.receiverId || message.recipientId || '',

@@ -21,6 +21,7 @@ import { colors, radius, spacing } from '../../theme';
 import { useGroupStore } from '../../store/groupStore';
 import { useUserStore } from '../../store/userStore';
 import { useSettingsStore } from '../../store/settingsStore';
+import { useGroupCallStore } from '../../store/groupCallStore';
 import groupService from '../../services/GroupService';
 import { triggerHaptic } from '../../utils/haptics';
 
@@ -35,6 +36,12 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
   const groups = useGroupStore((s) => s.groups);
   const removeMember = useGroupStore((s) => s.removeMember);
   const promoteToAdmin = useGroupStore((s) => s.promoteToAdmin);
+  const demoteAdmin = useGroupStore((s) => s.demoteAdmin);
+  const leaveGroup = useGroupStore((s) => s.leaveGroup);
+  const transferOwnership = useGroupStore((s) => s.transferOwnership);
+
+  const startGroupVoiceCall = useGroupCallStore((s) => s.startGroupVoiceCall);
+  const startGroupVideoCall = useGroupCallStore((s) => s.startGroupVideoCall);
 
   const [showQRInvite, setShowQRInvite] = useState(false);
   const [qrInviteData, setQrInviteData] = useState('');
@@ -55,7 +62,8 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
   }
 
   const myMemberEntry = group.members.find((m) => m.userId === user?.id);
-  const isOwnerOrAdmin = myMemberEntry?.role === 'OWNER' || myMemberEntry?.role === 'ADMIN';
+  const isOwner = myMemberEntry?.role === 'OWNER';
+  const isOwnerOrAdmin = isOwner || myMemberEntry?.role === 'ADMIN';
 
   const handleShowInviteQR = async () => {
     triggerHaptic('medium');
@@ -65,13 +73,17 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
   };
 
   const handleRemoveMember = async (member: GroupMember) => {
+    if (member.role === 'OWNER') {
+      Alert.alert('Action Denied', 'The group owner cannot be removed.');
+      return;
+    }
     Alert.alert(
       'Remove Member',
-      `Remove ${member.displayName} from ${group.name}? This will rotate the group encryption key.`,
+      `Remove ${member.displayName} from ${group.name}? This will update group membership and rotate the epoch state.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Remove & Rotate Key',
+          text: 'Remove',
           style: 'destructive',
           onPress: async () => {
             triggerHaptic('medium');
@@ -80,6 +92,90 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
         },
       ]
     );
+  };
+
+  const handleMemberPress = (member: GroupMember) => {
+    if (member.userId === user?.id) return;
+    if (!isOwnerOrAdmin) return;
+
+    const options: any[] = [];
+    if (member.role === 'MEMBER') {
+      options.push({
+        text: 'Promote to Admin',
+        onPress: async () => {
+          await promoteToAdmin(group.groupId, member.userId);
+        },
+      });
+    } else if (member.role === 'ADMIN' && isOwner) {
+      options.push({
+        text: 'Demote to Member',
+        onPress: async () => {
+          await demoteAdmin(group.groupId, member.userId);
+        },
+      });
+    }
+
+    if (isOwner && member.role !== 'OWNER') {
+      options.push({
+        text: 'Transfer Ownership',
+        onPress: async () => {
+          Alert.alert('Transfer Ownership', `Make ${member.displayName} the new owner of ${group.name}?`, [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Transfer',
+              onPress: async () => {
+                await transferOwnership(group.groupId, member.userId);
+              },
+            },
+          ]);
+        },
+      });
+    }
+
+    options.push({
+      text: 'Remove Member',
+      style: 'destructive',
+      onPress: () => handleRemoveMember(member),
+    });
+
+    options.push({ text: 'Cancel', style: 'cancel' });
+
+    Alert.alert(`Manage ${member.displayName}`, `Select management action for ${member.displayName}:`, options);
+  };
+
+  const handleLeaveGroup = () => {
+    Alert.alert('Leave Group', `Are you sure you want to leave ${group.name}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Leave Group',
+        style: 'destructive',
+        onPress: async () => {
+          triggerHaptic('medium');
+          await leaveGroup(group.groupId);
+          navigation.navigate('Groups');
+        },
+      },
+    ]);
+  };
+
+  const handleStartVoiceCall = async () => {
+    triggerHaptic('medium');
+    const targetMembers = group.members
+      .filter((m) => m.userId !== user?.id)
+      .map((m) => ({ userId: m.userId, displayName: m.displayName }));
+
+    await startGroupVoiceCall(group.groupId, targetMembers);
+    navigation.navigate('GroupVoiceCall', { groupId: group.groupId });
+  };
+
+  const handleStartVideoCall = async () => {
+    triggerHaptic('medium');
+    const targetMembers = group.members
+      .filter((m) => m.userId !== user?.id)
+      .map((m) => ({ userId: m.userId, displayName: m.displayName }));
+
+    await startGroupVideoCall(group.groupId, targetMembers);
+    navigation.navigate('GroupVideoCall', { groupId: group.groupId });
   };
 
   const topPadding = Math.max(insets.top, 16);
@@ -92,14 +188,13 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
           <Icon name="back" size={22} color={themeColors.text} />
         </TouchableOpacity>
         <AppText variant="lg" weight="bold">
-          Group Details
+          Group Profile
         </AppText>
         <TouchableOpacity onPress={handleShowInviteQR} style={styles.headerBtn} accessibilityLabel="Group QR Code">
           <Icon name="camera" size={20} color={themeColors.primary} />
         </TouchableOpacity>
       </View>
 
-      {/* Group Member List with Virtualized FlatList */}
       <FlatList
         data={group.members}
         keyExtractor={(item) => item.userId}
@@ -113,7 +208,7 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
                 {group.name}
               </AppText>
               <AppText variant="xs" colorKey="primary" weight="semiBold" style={{ marginTop: 2 }}>
-                {group.members.length} Members • Epoch v{group.epochVersion}
+                {group.members.length} Members • Offline P2P Mesh
               </AppText>
               {group.description ? (
                 <AppText variant="sm" colorKey="textSecondary" align="center" style={{ marginTop: spacing.xs }}>
@@ -121,7 +216,44 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
                 </AppText>
               ) : null}
 
-              {/* Action Buttons */}
+              {/* Primary Call & Chat Action Bar */}
+              <View style={styles.callActionBar}>
+                <TouchableOpacity onPress={handleStartVoiceCall} style={[styles.actionSquare, { backgroundColor: themeColors.surfaceVariant }]}>
+                  <Icon name="phone" size={20} color={themeColors.primary} />
+                  <AppText variant="xs" weight="medium" style={{ marginTop: 4 }}>
+                    Voice
+                  </AppText>
+                </TouchableOpacity>
+
+                <TouchableOpacity onPress={handleStartVideoCall} style={[styles.actionSquare, { backgroundColor: themeColors.surfaceVariant }]}>
+                  <Icon name="video" size={20} color={themeColors.primary} />
+                  <AppText variant="xs" weight="medium" style={{ marginTop: 4 }}>
+                    Video
+                  </AppText>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => navigation.navigate('GroupChat', { groupId: group.groupId })}
+                  style={[styles.actionSquare, { backgroundColor: themeColors.surfaceVariant }]}
+                >
+                  <Icon name="messages" size={20} color={themeColors.primary} />
+                  <AppText variant="xs" weight="medium" style={{ marginTop: 4 }}>
+                    Chat
+                  </AppText>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => navigation.navigate('GroupCallHistory', { groupId: group.groupId })}
+                  style={[styles.actionSquare, { backgroundColor: themeColors.surfaceVariant }]}
+                >
+                  <Icon name="clock" size={20} color={themeColors.primary} />
+                  <AppText variant="xs" weight="medium" style={{ marginTop: 4 }}>
+                    History
+                  </AppText>
+                </TouchableOpacity>
+              </View>
+
+              {/* Secondary Buttons */}
               <View style={styles.groupActionsRow}>
                 <AppButton
                   title="Invite QR"
@@ -135,7 +267,7 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
                 <AppButton
                   title="Group Chat"
                   onPress={() => {
-                    navigation.navigate('Main');
+                    navigation.navigate('GroupChat', { groupId: group.groupId });
                   }}
                   variant="primary"
                   size="md"
@@ -151,13 +283,17 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
                 Group Members ({group.members.length})
               </AppText>
               <AppText variant="xs" colorKey="textMuted">
-                Unlimited Capacity
+                No Artificial Member Limit
               </AppText>
             </View>
           </View>
         }
         renderItem={({ item }) => (
-          <View style={[styles.memberRow, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => handleMemberPress(item)}
+            style={[styles.memberRow, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}
+          >
             <AppAvatar name={item.displayName} uri={item.avatar} size={44} />
             <View style={{ marginLeft: spacing.sm, flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -184,13 +320,25 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
               </AppText>
             </View>
 
-            {isOwnerOrAdmin && item.userId !== user?.id && (
+            {isOwnerOrAdmin && item.userId !== user?.id && item.role !== 'OWNER' && (
               <TouchableOpacity onPress={() => handleRemoveMember(item)} style={styles.removeBtn}>
                 <Icon name="trash" size={18} color="#EF4444" />
               </TouchableOpacity>
             )}
-          </View>
+          </TouchableOpacity>
         )}
+        ListFooterComponent={
+          <View style={{ marginTop: spacing.lg, marginBottom: spacing.xxl }}>
+            <AppButton
+              title="Leave Group"
+              onPress={handleLeaveGroup}
+              variant="outline"
+              size="md"
+              fullWidth
+              style={{ borderColor: '#EF4444' }}
+            />
+          </View>
+        }
       />
 
       {/* Group Invite QR Modal */}
@@ -269,6 +417,20 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     borderWidth: 1,
     alignItems: 'center',
+  },
+  callActionBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    width: '100%',
+    marginTop: spacing.md,
+  },
+  actionSquare: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    minWidth: 68,
   },
   groupActionsRow: {
     flexDirection: 'row',

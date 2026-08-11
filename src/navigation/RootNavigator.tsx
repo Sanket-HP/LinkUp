@@ -17,6 +17,10 @@ import { PendingMessagesScreen } from '../screens/queue/PendingMessagesScreen';
 import { GroupListScreen } from '../screens/groups/GroupListScreen';
 import { CreateGroupScreen } from '../screens/groups/CreateGroupScreen';
 import { GroupProfileScreen } from '../screens/groups/GroupProfileScreen';
+import { GroupChatScreen } from '../screens/groups/GroupChatScreen';
+import { GroupVoiceCallScreen } from '../screens/groups/GroupVoiceCallScreen';
+import { GroupVideoCallScreen } from '../screens/groups/GroupVideoCallScreen';
+import { GroupCallHistoryScreen } from '../screens/groups/GroupCallHistoryScreen';
 import { LinkUpDiagnosticsScreen } from '../screens/network/LinkUpDiagnosticsScreen';
 import { LinkUpSecuritySettingsScreen } from '../screens/security/LinkUpSecuritySettingsScreen';
 import { CallHistoryScreen } from '../calls/screens/CallHistoryScreen';
@@ -45,6 +49,10 @@ export const RootNavigator: React.FC = () => {
       <Stack.Screen name="Groups" component={GroupListScreen} />
       <Stack.Screen name="CreateGroup" component={CreateGroupScreen} />
       <Stack.Screen name="GroupProfile" component={GroupProfileScreen} />
+      <Stack.Screen name="GroupChat" component={GroupChatScreen} />
+      <Stack.Screen name="GroupVoiceCall" component={GroupVoiceCallScreen} />
+      <Stack.Screen name="GroupVideoCall" component={GroupVideoCallScreen} />
+      <Stack.Screen name="GroupCallHistory" component={GroupCallHistoryScreen} />
       <Stack.Screen name="Diagnostics" component={LinkUpDiagnosticsScreen} />
       <Stack.Screen name="SecuritySettings" component={LinkUpSecuritySettingsScreen} />
       <Stack.Screen name="CallHistory" component={CallHistoryScreen} />
