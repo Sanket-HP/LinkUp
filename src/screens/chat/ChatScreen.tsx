@@ -301,15 +301,15 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
         </TouchableOpacity>
 
         <TouchableOpacity onPress={handleVoiceCall} style={styles.infoBtn} accessibilityLabel="Voice call">
-          <Icon name="mic" size={18} color={themeColors.primary} />
+          <Icon name="phone" size={18} color={themeColors.primary} />
         </TouchableOpacity>
 
         <TouchableOpacity onPress={handleVideoCall} style={styles.infoBtn} accessibilityLabel="Video call">
-          <Icon name="camera" size={18} color={themeColors.primary} />
+          <Icon name="video" size={18} color={themeColors.primary} />
         </TouchableOpacity>
 
         <TouchableOpacity onPress={() => setShowMenuModal(true)} style={styles.infoBtn} accessibilityLabel="Menu options">
-          <Icon name="send" size={18} color={themeColors.text} />
+          <Icon name="settings" size={18} color={themeColors.text} />
         </TouchableOpacity>
       </View>
 

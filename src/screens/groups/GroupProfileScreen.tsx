@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   FlatList,
@@ -24,16 +24,19 @@ import { useSettingsStore } from '../../store/settingsStore';
 import { useGroupCallStore } from '../../store/groupCallStore';
 import groupService from '../../services/GroupService';
 import { triggerHaptic } from '../../utils/haptics';
+import { logger } from '../../utils/logger';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GroupProfile'>;
 
 export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { groupId } = route.params;
+  const groupId = route?.params?.groupId;
 
   const user = useUserStore((s) => s.user);
   const groups = useGroupStore((s) => s.groups);
+  const isLoaded = useGroupStore((s) => s.isLoaded);
+  const loadGroups = useGroupStore((s) => s.loadGroups);
   const removeMember = useGroupStore((s) => s.removeMember);
   const promoteToAdmin = useGroupStore((s) => s.promoteToAdmin);
   const demoteAdmin = useGroupStore((s) => s.demoteAdmin);
@@ -50,36 +53,97 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
   const isDark = themeMode === 'dark';
   const themeColors = isDark ? colors.dark : colors.light;
 
-  const group = groups.find((g) => g.groupId === groupId);
+  useEffect(() => {
+    logger.info('GroupProfile', `[GroupProfile] opening groupId=${groupId}`);
+    if (!groupId) {
+      logger.error('GroupProfile', '[GroupProfile] Missing groupId parameter');
+      return;
+    }
+    if (!isLoaded || groups.length === 0) {
+      logger.info('GroupProfile', '[GroupProfile] loading groups...');
+      loadGroups()
+        .then(() => {
+          logger.info('GroupProfile', `[GroupProfile] groups loaded count=${useGroupStore.getState().groups.length}`);
+        })
+        .catch((err) => {
+          logger.error('GroupProfile', '[GroupProfile] initialization error:', err);
+        });
+    }
+  }, [groupId]);
 
-  if (!group) {
+  if (!groupId) {
+    logger.error('GroupProfile', '[GroupProfile] Missing groupId parameter in render');
     return (
       <View style={[styles.container, styles.center, { backgroundColor: themeColors.background }]}>
-        <AppText variant="md">Group not found.</AppText>
+        <AppText variant="md" weight="bold" colorKey="error">
+          Missing Group Parameter
+        </AppText>
         <AppButton title="Go Back" onPress={() => navigation.goBack()} style={{ marginTop: spacing.md }} />
       </View>
     );
   }
 
-  const myMemberEntry = group.members.find((m) => m.userId === user?.id);
-  const isOwner = myMemberEntry?.role === 'OWNER';
-  const isOwnerOrAdmin = isOwner || myMemberEntry?.role === 'ADMIN';
+  const group = groups.find((g) => g && g.groupId === groupId);
+
+  if (!group) {
+    logger.info('GroupProfile', `[GroupProfile] group not found groupId=${groupId}`);
+    return (
+      <View style={[styles.container, styles.center, { backgroundColor: themeColors.background }]}>
+        <AppText variant="md" weight="bold">
+          Group Not Found
+        </AppText>
+        <AppText variant="xs" colorKey="textMuted" align="center" style={{ marginTop: 4, marginBottom: spacing.md }}>
+          The requested group could not be found or has not finished loading.
+        </AppText>
+        <AppButton
+          title="Reload Groups"
+          onPress={() => loadGroups()}
+          variant="outline"
+          style={{ width: 160 }}
+        />
+        <AppButton
+          title="Go Back"
+          onPress={() => navigation.goBack()}
+          variant="primary"
+          style={{ width: 160, marginTop: spacing.sm }}
+        />
+      </View>
+    );
+  }
+
+  logger.info('GroupProfile', `[GroupProfile] group found=${group.name}`);
+
+  const members = Array.isArray(group.members) ? group.members : [];
+  const adminIds = Array.isArray(group.adminIds) ? group.adminIds : [];
+  const groupName = group.name || 'Group';
+  const groupAvatar = group.avatar || '';
+  const groupDescription = group.description || '';
+  const memberCount = members.length;
+
+  const myMemberEntry = members.find((m) => m && m.userId === user?.id);
+  const isOwner = myMemberEntry?.role === 'OWNER' || group.ownerId === user?.id;
+  const isOwnerOrAdmin = isOwner || myMemberEntry?.role === 'ADMIN' || adminIds.includes(user?.id || '');
 
   const handleShowInviteQR = async () => {
     triggerHaptic('medium');
-    const payload = await groupService.generateGroupInvitePayload(group.groupId);
-    setQrInviteData(payload);
-    setShowQRInvite(true);
+    try {
+      const payload = await groupService.generateGroupInvitePayload(group.groupId);
+      setQrInviteData(payload);
+      setShowQRInvite(true);
+    } catch (err) {
+      logger.error('GroupProfile', '[GroupProfile] Error generating group invite QR:', err);
+    }
   };
 
   const handleRemoveMember = async (member: GroupMember) => {
+    if (!member || !member.userId) return;
     if (member.role === 'OWNER') {
       Alert.alert('Action Denied', 'The group owner cannot be removed.');
       return;
     }
     Alert.alert(
       'Remove Member',
-      `Remove ${member.displayName} from ${group.name}? This will update group membership and rotate the epoch state.`,
+      `Remove ${member.displayName || 'Member'} from ${groupName}? This will update group membership and rotate the epoch state.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -95,6 +159,7 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
   };
 
   const handleMemberPress = (member: GroupMember) => {
+    if (!member || !member.userId) return;
     if (member.userId === user?.id) return;
     if (!isOwnerOrAdmin) return;
 
@@ -119,7 +184,7 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
       options.push({
         text: 'Transfer Ownership',
         onPress: async () => {
-          Alert.alert('Transfer Ownership', `Make ${member.displayName} the new owner of ${group.name}?`, [
+          Alert.alert('Transfer Ownership', `Make ${member.displayName} the new owner of ${groupName}?`, [
             { text: 'Cancel', style: 'cancel' },
             {
               text: 'Transfer',
@@ -140,11 +205,11 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
 
     options.push({ text: 'Cancel', style: 'cancel' });
 
-    Alert.alert(`Manage ${member.displayName}`, `Select management action for ${member.displayName}:`, options);
+    Alert.alert(`Manage ${member.displayName || 'Member'}`, `Select management action:`, options);
   };
 
   const handleLeaveGroup = () => {
-    Alert.alert('Leave Group', `Are you sure you want to leave ${group.name}?`, [
+    Alert.alert('Leave Group', `Are you sure you want to leave ${groupName}?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Leave Group',
@@ -160,9 +225,9 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
 
   const handleStartVoiceCall = async () => {
     triggerHaptic('medium');
-    const targetMembers = group.members
-      .filter((m) => m.userId !== user?.id)
-      .map((m) => ({ userId: m.userId, displayName: m.displayName }));
+    const targetMembers = members
+      .filter((m) => m && m.userId && m.userId !== user?.id)
+      .map((m) => ({ userId: m.userId, displayName: m.displayName || 'Member' }));
 
     await startGroupVoiceCall(group.groupId, targetMembers);
     navigation.navigate('GroupVoiceCall', { groupId: group.groupId });
@@ -170,9 +235,9 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
 
   const handleStartVideoCall = async () => {
     triggerHaptic('medium');
-    const targetMembers = group.members
-      .filter((m) => m.userId !== user?.id)
-      .map((m) => ({ userId: m.userId, displayName: m.displayName }));
+    const targetMembers = members
+      .filter((m) => m && m.userId && m.userId !== user?.id)
+      .map((m) => ({ userId: m.userId, displayName: m.displayName || 'Member' }));
 
     await startGroupVideoCall(group.groupId, targetMembers);
     navigation.navigate('GroupVideoCall', { groupId: group.groupId });
@@ -196,23 +261,23 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
       </View>
 
       <FlatList
-        data={group.members}
-        keyExtractor={(item) => item.userId}
+        data={members}
+        keyExtractor={(item, index) => item?.userId || `mem_${index}`}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={styles.groupHeaderBox}>
             <View style={[styles.groupCard, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}>
-              <AppAvatar name={group.name} uri={group.avatar} size={88} />
+              <AppAvatar name={groupName} uri={groupAvatar} size={88} />
               <AppText variant="xl" weight="bold" style={{ marginTop: spacing.md }}>
-                {group.name}
+                {groupName}
               </AppText>
               <AppText variant="xs" colorKey="primary" weight="semiBold" style={{ marginTop: 2 }}>
-                {group.members.length} Members • Offline P2P Mesh
+                {memberCount} Members • Offline P2P Mesh
               </AppText>
-              {group.description ? (
+              {groupDescription ? (
                 <AppText variant="sm" colorKey="textSecondary" align="center" style={{ marginTop: spacing.xs }}>
-                  {group.description}
+                  {groupDescription}
                 </AppText>
               ) : null}
 
@@ -280,7 +345,7 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
 
             <View style={styles.membersSectionTitle}>
               <AppText variant="md" weight="bold">
-                Group Members ({group.members.length})
+                Group Members ({memberCount})
               </AppText>
               <AppText variant="xs" colorKey="textMuted">
                 No Artificial Member Limit
@@ -288,45 +353,48 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
             </View>
           </View>
         }
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => handleMemberPress(item)}
-            style={[styles.memberRow, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}
-          >
-            <AppAvatar name={item.displayName} uri={item.avatar} size={44} />
-            <View style={{ marginLeft: spacing.sm, flex: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <AppText variant="sm" weight="bold">
-                  {item.displayName}
+        renderItem={({ item }) => {
+          if (!item) return null;
+          return (
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => handleMemberPress(item)}
+              style={[styles.memberRow, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}
+            >
+              <AppAvatar name={item.displayName || 'User'} uri={item.avatar} size={44} />
+              <View style={{ marginLeft: spacing.sm, flex: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <AppText variant="sm" weight="bold">
+                    {item.displayName || 'User'}
+                  </AppText>
+                  {item.role === 'OWNER' && (
+                    <View style={[styles.roleBadge, { backgroundColor: '#3B82F6' }]}>
+                      <AppText variant="xs" weight="bold" style={{ color: '#FFFFFF', fontSize: 9 }}>
+                        OWNER
+                      </AppText>
+                    </View>
+                  )}
+                  {item.role === 'ADMIN' && (
+                    <View style={[styles.roleBadge, { backgroundColor: '#10B981' }]}>
+                      <AppText variant="xs" weight="bold" style={{ color: '#FFFFFF', fontSize: 9 }}>
+                        ADMIN
+                      </AppText>
+                    </View>
+                  )}
+                </View>
+                <AppText variant="xs" colorKey="textMuted">
+                  Joined {item.joinedAt ? new Date(item.joinedAt).toLocaleDateString() : 'recently'}
                 </AppText>
-                {item.role === 'OWNER' && (
-                  <View style={[styles.roleBadge, { backgroundColor: '#3B82F6' }]}>
-                    <AppText variant="xs" weight="bold" style={{ color: '#FFFFFF', fontSize: 9 }}>
-                      OWNER
-                    </AppText>
-                  </View>
-                )}
-                {item.role === 'ADMIN' && (
-                  <View style={[styles.roleBadge, { backgroundColor: '#10B981' }]}>
-                    <AppText variant="xs" weight="bold" style={{ color: '#FFFFFF', fontSize: 9 }}>
-                      ADMIN
-                    </AppText>
-                  </View>
-                )}
               </View>
-              <AppText variant="xs" colorKey="textMuted">
-                Joined {new Date(item.joinedAt).toLocaleDateString()}
-              </AppText>
-            </View>
 
-            {isOwnerOrAdmin && item.userId !== user?.id && item.role !== 'OWNER' && (
-              <TouchableOpacity onPress={() => handleRemoveMember(item)} style={styles.removeBtn}>
-                <Icon name="trash" size={18} color="#EF4444" />
-              </TouchableOpacity>
-            )}
-          </TouchableOpacity>
-        )}
+              {isOwnerOrAdmin && item.userId !== user?.id && item.role !== 'OWNER' && (
+                <TouchableOpacity onPress={() => handleRemoveMember(item)} style={styles.removeBtn}>
+                  <Icon name="trash" size={18} color="#EF4444" />
+                </TouchableOpacity>
+              )}
+            </TouchableOpacity>
+          );
+        }}
         ListFooterComponent={
           <View style={{ marginTop: spacing.lg, marginBottom: spacing.xxl }}>
             <AppButton
@@ -356,7 +424,7 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
 
           <View style={styles.qrModalContent}>
             <AppText variant="sm" colorKey="textMuted" align="center" style={{ marginBottom: spacing.md }}>
-              Let someone scan this QR code to join {group.name}
+              Let someone scan this QR code to join {groupName}
             </AppText>
 
             {qrInviteData ? (
@@ -365,7 +433,7 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
                 size={Math.min(width * 0.65, 240)}
                 color={isDark ? '#FFFFFF' : '#0F172A'}
                 backgroundColor={isDark ? '#1E293B' : '#F8FAFC'}
-                userName={group.name}
+                userName={groupName}
               />
             ) : null}
 
@@ -390,6 +458,7 @@ const styles = StyleSheet.create({
   center: {
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
   },
   header: {
     flexDirection: 'row',

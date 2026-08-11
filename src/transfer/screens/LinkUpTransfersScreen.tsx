@@ -178,7 +178,7 @@ export const LinkUpTransfersScreen: React.FC<Props> = ({ navigation }) => {
               style={[styles.card, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}
             >
               <View style={styles.cardHeader}>
-                <Icon name="lock" size={24} color={themeColors.primary} style={{ marginRight: spacing.sm }} />
+                <Icon name="attachment" size={24} color={themeColors.primary} style={{ marginRight: spacing.sm }} />
                 <View style={{ flex: 1 }}>
                   <AppText variant="sm" weight="bold" numberOfLines={1}>
                     {item.fileName}
@@ -267,7 +267,7 @@ export const LinkUpTransfersScreen: React.FC<Props> = ({ navigation }) => {
         }}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
-            <Icon name="nearby" size={56} color={themeColors.textMuted} />
+            <Icon name="attachment" size={56} color={themeColors.textMuted} />
             <AppText variant="md" weight="bold" style={{ marginTop: spacing.md }}>
               No Transfers Found
             </AppText>

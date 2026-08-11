@@ -179,7 +179,7 @@ export const UserProfileScreen: React.FC<Props> = ({ route, navigation }) => {
               style={styles.actionBtn}
               accessibilityLabel="Voice Call"
             >
-              <Icon name="mic" size={22} color={themeColors.primary} />
+              <Icon name="phone" size={22} color={themeColors.primary} />
               <AppText variant="xs" colorKey="primary" style={{ marginTop: 4 }}>
                 Voice Call
               </AppText>
@@ -197,7 +197,7 @@ export const UserProfileScreen: React.FC<Props> = ({ route, navigation }) => {
               style={styles.actionBtn}
               accessibilityLabel="Video Call"
             >
-              <Icon name="camera" size={22} color={themeColors.primary} />
+              <Icon name="video" size={22} color={themeColors.primary} />
               <AppText variant="xs" colorKey="primary" style={{ marginTop: 4 }}>
                 Video Call
               </AppText>
@@ -226,7 +226,7 @@ export const UserProfileScreen: React.FC<Props> = ({ route, navigation }) => {
               {mediaCount} Photos & Videos • {linksCount} Links • {docsCount} Docs
             </AppText>
           </View>
-          <Icon name="send" size={18} color={themeColors.textMuted} />
+          <Icon name="chevron-right" size={18} color={themeColors.textMuted} />
         </TouchableOpacity>
 
         {/* Settings Options */}

@@ -114,7 +114,7 @@ export const CallScreen: React.FC<CallScreenProps> = ({ peerName, peerAvatar }) 
                 !isConnected && styles.disabledBtn,
               ]}
             >
-              <Icon name="mic" size={24} color="#FFFFFF" />
+              <Icon name={activeCall.muted ? 'mic-off' : 'mic'} size={24} color="#FFFFFF" />
               <AppText variant="xs" style={styles.controlLabel}>
                 {activeCall.muted ? 'Muted' : 'Mute'}
               </AppText>
@@ -135,7 +135,7 @@ export const CallScreen: React.FC<CallScreenProps> = ({ peerName, peerAvatar }) 
               accessibilityLabel="End call"
               style={styles.endCallBtn}
             >
-              <Icon name="close" size={32} color="#FFFFFF" />
+              <Icon name="phone-off" size={28} color="#FFFFFF" />
             </TouchableOpacity>
           </Animated.View>
 

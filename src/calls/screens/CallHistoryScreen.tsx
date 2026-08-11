@@ -86,7 +86,7 @@ const AnimatedHistoryRow: React.FC<{
 
           <View style={styles.subDetailRow}>
             <Icon
-              name={isOutgoing ? 'send' : 'messages'}
+              name={item.callType === 'video' ? 'video' : 'phone'}
               size={14}
               color={isMissed ? '#EF4444' : isOutgoing ? themeColors.primary : '#10B981'}
               style={{ marginRight: 4 }}
@@ -105,7 +105,7 @@ const AnimatedHistoryRow: React.FC<{
         accessibilityLabel={`Start ${item.callType} call with ${item.peerName || item.peerId}`}
         style={[styles.callIconBtn, { backgroundColor: themeColors.primaryContainer }]}
       >
-        <Icon name={item.callType === 'video' ? 'camera' : 'mic'} size={18} color={themeColors.primary} />
+        <Icon name={item.callType === 'video' ? 'video' : 'phone'} size={18} color={themeColors.primary} />
       </TouchableOpacity>
     </Animated.View>
   );

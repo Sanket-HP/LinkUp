@@ -259,11 +259,60 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
           <View style={[styles.center, { width: size, height: size }]}>
             <View
               style={{
-                width: size * 0.7,
-                height: size * 0.7,
-                borderRadius: (size * 0.7) / 2,
+                width: size * 0.62,
+                height: size * 0.62,
+                borderRadius: (size * 0.62) / 2,
                 borderWidth: strokeWidth,
                 borderColor: color,
+                position: 'absolute',
+              }}
+            />
+            <View
+              style={{
+                width: size * 0.22,
+                height: size * 0.22,
+                borderRadius: (size * 0.22) / 2,
+                backgroundColor: color,
+                position: 'absolute',
+              }}
+            />
+            <View
+              style={{
+                width: size * 0.82,
+                height: strokeWidth * 1.2,
+                backgroundColor: color,
+                borderRadius: strokeWidth,
+                position: 'absolute',
+              }}
+            />
+            <View
+              style={{
+                width: size * 0.82,
+                height: strokeWidth * 1.2,
+                backgroundColor: color,
+                borderRadius: strokeWidth,
+                position: 'absolute',
+                transform: [{ rotate: '90deg' }],
+              }}
+            />
+            <View
+              style={{
+                width: size * 0.82,
+                height: strokeWidth * 1.2,
+                backgroundColor: color,
+                borderRadius: strokeWidth,
+                position: 'absolute',
+                transform: [{ rotate: '45deg' }],
+              }}
+            />
+            <View
+              style={{
+                width: size * 0.82,
+                height: strokeWidth * 1.2,
+                backgroundColor: color,
+                borderRadius: strokeWidth,
+                position: 'absolute',
+                transform: [{ rotate: '-45deg' }],
               }}
             />
           </View>
@@ -274,11 +323,26 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
           <View style={[styles.center, { width: size, height: size }]}>
             <View
               style={{
-                width: size * 0.58,
-                height: size * 0.58,
-                borderRadius: (size * 0.58) / 2,
-                borderWidth: strokeWidth,
+                width: size * 0.52,
+                height: size * 0.52,
+                borderRadius: (size * 0.52) / 2,
+                borderWidth: strokeWidth * 1.2,
                 borderColor: color,
+                position: 'absolute',
+                top: size * 0.1,
+                left: size * 0.1,
+              }}
+            />
+            <View
+              style={{
+                width: size * 0.36,
+                height: strokeWidth * 1.3,
+                backgroundColor: color,
+                borderRadius: strokeWidth,
+                position: 'absolute',
+                bottom: size * 0.18,
+                right: size * 0.1,
+                transform: [{ rotate: '45deg' }],
               }}
             />
           </View>

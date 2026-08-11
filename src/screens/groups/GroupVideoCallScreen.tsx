@@ -114,7 +114,7 @@ export const GroupVideoCallScreen: React.FC<Props> = ({ route, navigation }) => 
           }}
           style={[styles.controlBtn, { backgroundColor: '#334155' }]}
         >
-          <Icon name="camera" size={22} color="#FFFFFF" />
+          <Icon name="refresh" size={22} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
     </View>

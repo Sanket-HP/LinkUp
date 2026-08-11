@@ -99,7 +99,7 @@ export const VideoCallScreen: React.FC<VideoCallScreenProps> = ({ peerName, peer
               accessibilityLabel={activeCall.cameraEnabled ? 'Turn camera off' : 'Turn camera on'}
               style={[styles.actionBtn, !activeCall.cameraEnabled && styles.disabledActionBtn]}
             >
-              <Icon name="camera" size={22} color="#FFFFFF" />
+              <Icon name={activeCall.cameraEnabled ? 'video' : 'video-off'} size={22} color="#FFFFFF" />
             </TouchableOpacity>
           </Animated.View>
 
@@ -117,7 +117,7 @@ export const VideoCallScreen: React.FC<VideoCallScreenProps> = ({ peerName, peer
               accessibilityLabel="End video call"
               style={styles.endCallBtn}
             >
-              <Icon name="close" size={26} color="#FFFFFF" />
+              <Icon name="phone-off" size={26} color="#FFFFFF" />
             </TouchableOpacity>
           </Animated.View>
 

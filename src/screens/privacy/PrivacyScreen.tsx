@@ -129,7 +129,7 @@ export const PrivacyScreen: React.FC<Props> = ({ navigation }) => {
               Manage contacts blocked from messaging and calling
             </AppText>
           </View>
-          <Icon name="send" size={16} color={themeColors.textMuted} />
+          <Icon name="chevron-right" size={16} color={themeColors.textMuted} />
         </TouchableOpacity>
       </ScrollView>
     </View>

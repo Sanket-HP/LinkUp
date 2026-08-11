@@ -30,14 +30,16 @@ type Props = NativeStackScreenProps<RootStackParamList, 'GroupChat'>;
 export const GroupChatScreen: React.FC<Props> = ({ route, navigation }) => {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { groupId } = route.params;
+  const groupId = route?.params?.groupId;
 
   const user = useUserStore((s) => s.user);
-  const group = useGroupStore((s) => s.groups.find((g) => g.groupId === groupId));
+  const groups = useGroupStore((s) => s.groups);
+  const loadGroups = useGroupStore((s) => s.loadGroups);
+  const group = groups.find((g) => g && g.groupId === groupId);
 
   const loadMessages = useGroupMessageStore((s) => s.loadMessages);
   const sendGroupMessage = useGroupMessageStore((s) => s.sendGroupMessage);
-  const rawMessages = useGroupMessageStore((s) => s.messagesByGroup[groupId] || []);
+  const rawMessages = useGroupMessageStore((s) => s.messagesByGroup[groupId || ''] || []);
 
   const startGroupVoiceCall = useGroupCallStore((s) => s.startGroupVoiceCall);
   const startGroupVideoCall = useGroupCallStore((s) => s.startGroupVideoCall);
@@ -57,7 +59,12 @@ export const GroupChatScreen: React.FC<Props> = ({ route, navigation }) => {
       useNativeDriver: true,
     }).start();
 
-    loadMessages(groupId);
+    if (groupId) {
+      loadMessages(groupId);
+    }
+    if (!group) {
+      loadGroups();
+    }
   }, [groupId]);
 
   const handleSend = async () => {
