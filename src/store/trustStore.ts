@@ -9,7 +9,7 @@ interface TrustState {
   loadTrustRecords: () => Promise<void>;
   setTrustLevel: (userId: string, displayName: string, publicKey: string, level: TrustLevel) => Promise<void>;
   getTrustLevel: (userId: string) => TrustLevel;
-  getVerificationCode: (myPubKey: string, peerPubKey: string) => string;
+  getVerificationCode: (myPubKey: string, peerPubKey?: string) => string;
 }
 
 export const useTrustStore = create<TrustState>((set, get) => ({
@@ -22,8 +22,9 @@ export const useTrustStore = create<TrustState>((set, get) => ({
   },
 
   setTrustLevel: async (userId, displayName, publicKey, level) => {
+    if (level === 'UNKNOWN') return;
     await trustService.setTrustLevel(userId, displayName, publicKey, level);
-    const updated = trustService.getAllRecords();
+    const updated = await trustService.getAllRecords();
     set({ records: updated });
   },
 
@@ -31,7 +32,7 @@ export const useTrustStore = create<TrustState>((set, get) => ({
     return trustService.getTrustLevel(userId);
   },
 
-  getVerificationCode: (myPubKey: string, peerPubKey: string) => {
+  getVerificationCode: (myPubKey: string, peerPubKey?: string) => {
     return trustService.computeVerificationCode(myPubKey, peerPubKey);
   },
 }));

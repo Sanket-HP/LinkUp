@@ -5,13 +5,14 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { AppText } from '../../components/common/AppText';
 import { AppAvatar } from '../../components/common/AppAvatar';
-import { AppButton } from '../../components/common/AppButton';
 import { Icon } from '../../components/common/Icon';
 import contactService from '../../contacts/services/ContactService';
 import trustService from '../../services/TrustService';
 import callService from '../../calls/services/CallService';
-import { useMessageStore } from '../../store/messageStore';
+import storageService from '../../services/StorageService';
+import messageRepository from '../../repositories/MessageRepository';
 import { useConversationStore } from '../../store/conversationStore';
+import { useMessageStore } from '../../store/messageStore';
 import { colors, radius, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
 import { triggerHaptic } from '../../utils/haptics';
@@ -27,39 +28,50 @@ export const UserProfileScreen: React.FC<Props> = ({ route, navigation }) => {
   const [isBlocked, setIsBlocked] = useState(false);
   const [trustLevel, setTrustLevel] = useState<TrustLevel>('UNKNOWN');
   const [isMuted, setIsMuted] = useState(false);
+  const [mediaCount, setMediaCount] = useState(0);
+  const [linksCount, setLinksCount] = useState(0);
+  const [docsCount, setDocsCount] = useState(0);
 
-  const messagesMap = useMessageStore((s) => s.messagesMap);
+  const getOrCreateConversation = useConversationStore((s) => s.getOrCreateConversation);
   const clearMessages = useMessageStore((s) => s.clearMessages);
-  const conversations = useConversationStore((s) => s.conversations);
 
   const themeMode = useSettingsStore((s) => s.themeMode);
   const isDark = themeMode === 'dark';
   const themeColors = isDark ? colors.dark : colors.light;
 
-  const conversationId = `conv_${peer.id}`;
-  const conversationMessages = messagesMap[conversationId] || [];
-
-  const mediaCount = conversationMessages.filter(
-    (m) => m.type === 'image' || !!m.mediaUrl
-  ).length;
-
-  const linksCount = conversationMessages.filter(
-    (m) => (m.content || m.text || '').match(/https?:\/\/[^\s]+/)
-  ).length;
-
-  const docsCount = conversationMessages.filter(
-    (m) => m.type === 'file' || !!m.filePath
-  ).length;
+  const conversation = getOrCreateConversation(peer);
+  const conversationId = conversation.id;
 
   const reloadStatus = async () => {
     await contactService.loadContacts();
+    await trustService.loadTrustRecords();
     setIsBlocked(contactService.isBlocked(peer.id));
     setTrustLevel(trustService.getTrustLevel(peer.id));
+
+    // Load counts directly from SQLite repository
+    const [mc, lc, dc] = await Promise.all([
+      messageRepository.getMediaCount(conversationId),
+      messageRepository.getLinksCount(conversationId),
+      messageRepository.getDocsCount(conversationId),
+    ]);
+    setMediaCount(mc);
+    setLinksCount(lc);
+    setDocsCount(dc);
+
+    const savedMute = await storageService.getContactMuteState(peer.id);
+    setIsMuted(savedMute);
   };
 
   useEffect(() => {
     reloadStatus();
   }, [peer.id]);
+
+  const handleToggleMute = async () => {
+    triggerHaptic('light');
+    const newMute = !isMuted;
+    setIsMuted(newMute);
+    await storageService.saveContactMuteState(peer.id, newMute);
+  };
 
   const handleToggleBlock = async () => {
     triggerHaptic('medium');
@@ -89,8 +101,9 @@ export const UserProfileScreen: React.FC<Props> = ({ route, navigation }) => {
       {
         text: 'Clear Chat',
         style: 'destructive',
-        onPress: () => {
-          clearMessages(conversationId);
+        onPress: async () => {
+          await clearMessages(conversationId);
+          await reloadStatus();
           Alert.alert('Chat Cleared', 'All local messages for this contact have been removed.');
         },
       },
@@ -98,6 +111,14 @@ export const UserProfileScreen: React.FC<Props> = ({ route, navigation }) => {
   };
 
   const handleVoiceCall = () => {
+    if (isBlocked) {
+      Alert.alert('Contact Blocked', 'Unblock this user to make calls.');
+      return;
+    }
+    if (!peer.publicKey && !peer.id) {
+      Alert.alert('Security Error', 'Cryptographic identity unavailable for this contact.');
+      return;
+    }
     triggerHaptic('medium');
     callService.startCall(peer.id);
   };
@@ -133,7 +154,7 @@ export const UserProfileScreen: React.FC<Props> = ({ route, navigation }) => {
           {/* Trust Badge */}
           <View style={[styles.trustBadge, { backgroundColor: isBlocked ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)' }]}>
             <AppText variant="xs" weight="bold" style={{ color: isBlocked ? '#EF4444' : '#10B981' }}>
-              {isBlocked ? '🛡️ BLOCKED' : trustLevel === 'VERIFIED' ? '🛡️ VERIFIED CONTACT' : '🛡️ TRUSTED P2P IDENTITY'}
+              {isBlocked ? '🛡️ BLOCKED' : trustLevel === 'VERIFIED' ? '🛡️ VERIFIED CONTACT' : trustLevel === 'TRUSTED' ? '🛡️ TRUSTED P2P IDENTITY' : 'UNVERIFIED PEER'}
             </AppText>
           </View>
 
@@ -145,6 +166,7 @@ export const UserProfileScreen: React.FC<Props> = ({ route, navigation }) => {
                 navigation.navigate('Chat', { conversationId, peer });
               }}
               style={styles.actionBtn}
+              accessibilityLabel="Message"
             >
               <Icon name="messages" size={22} color={themeColors.primary} />
               <AppText variant="xs" colorKey="primary" style={{ marginTop: 4 }}>
@@ -155,6 +177,7 @@ export const UserProfileScreen: React.FC<Props> = ({ route, navigation }) => {
             <TouchableOpacity
               onPress={handleVoiceCall}
               style={styles.actionBtn}
+              accessibilityLabel="Voice Call"
             >
               <Icon name="mic" size={22} color={themeColors.primary} />
               <AppText variant="xs" colorKey="primary" style={{ marginTop: 4 }}>
@@ -164,10 +187,15 @@ export const UserProfileScreen: React.FC<Props> = ({ route, navigation }) => {
 
             <TouchableOpacity
               onPress={() => {
+                if (isBlocked) {
+                  Alert.alert('Contact Blocked', 'Unblock this user to make calls.');
+                  return;
+                }
                 triggerHaptic('medium');
                 callService.startVideoCall(peer.id);
               }}
               style={styles.actionBtn}
+              accessibilityLabel="Video Call"
             >
               <Icon name="camera" size={22} color={themeColors.primary} />
               <AppText variant="xs" colorKey="primary" style={{ marginTop: 4 }}>
@@ -188,6 +216,7 @@ export const UserProfileScreen: React.FC<Props> = ({ route, navigation }) => {
             });
           }}
           style={[styles.menuItem, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}
+          accessibilityLabel="Media, Links & Docs"
         >
           <View style={{ flex: 1 }}>
             <AppText variant="md" weight="bold">
@@ -203,8 +232,9 @@ export const UserProfileScreen: React.FC<Props> = ({ route, navigation }) => {
         {/* Settings Options */}
         <View style={[styles.menuSection, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}>
           <TouchableOpacity
-            onPress={() => setIsMuted((prev) => !prev)}
+            onPress={handleToggleMute}
             style={styles.settingRow}
+            accessibilityLabel="Mute Notifications"
           >
             <AppText variant="md" weight="medium">
               Mute Notifications
@@ -216,7 +246,7 @@ export const UserProfileScreen: React.FC<Props> = ({ route, navigation }) => {
 
           <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
 
-          <TouchableOpacity onPress={handleClearChat} style={styles.settingRow}>
+          <TouchableOpacity onPress={handleClearChat} style={styles.settingRow} accessibilityLabel="Clear Chat">
             <AppText variant="md" weight="medium" style={{ color: '#EF4444' }}>
               Clear Chat
             </AppText>
@@ -224,7 +254,7 @@ export const UserProfileScreen: React.FC<Props> = ({ route, navigation }) => {
 
           <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
 
-          <TouchableOpacity onPress={handleToggleBlock} style={styles.settingRow}>
+          <TouchableOpacity onPress={handleToggleBlock} style={styles.settingRow} accessibilityLabel="Toggle Block User">
             <AppText variant="md" weight="bold" style={{ color: '#EF4444' }}>
               {isBlocked ? 'Unblock User' : 'Block User'}
             </AppText>

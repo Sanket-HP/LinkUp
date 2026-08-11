@@ -3,7 +3,9 @@ import { realNearbyTransport } from '../transports/RealNearbyTransport';
 import { mockMessagingTransport } from '../transports/MockMessagingTransport';
 import { Message, DeliveryStatus } from '../models/types';
 import messageQueue from './MessageQueue';
-import connectionManager from './ConnectionManager';
+import secureMessagingService from './SecureMessagingService';
+import trustService from './TrustService';
+import storageService from './StorageService';
 import syncService from './SyncService';
 import callService from '../calls/services/CallService';
 import { logger } from '../utils/logger';
@@ -32,7 +34,7 @@ class MessagingService {
     onDeliveryStatusUpdate?: (messageId: string, status: DeliveryStatus) => void,
     onPayloadProgress?: (messageId: string, bytesTransferred: number, totalBytes: number) => void
   ): Promise<void> {
-    logger.info('MessagingService', 'Initializing messaging service with persistent delivery queue & P2P transport');
+    logger.info('MessagingService', 'Initializing production messaging service with persistent SQLite delivery queue & RealNearbyTransport');
     try {
       await messageQueue.loadPersistedQueue();
       await this.transport.initialize();
@@ -41,7 +43,7 @@ class MessagingService {
       logger.error('Startup', 'step=p2p status=failure', p2pErr);
     }
 
-    this.transport.onMessageReceived((msg) => {
+    this.transport.onMessageReceived(async (msg) => {
       // Filter out system control packets (SYNC_REQUEST, READ_RECEIPT) from standard chat render
       if (msg.text?.startsWith('{"version":') || msg.content?.startsWith('{"version":')) {
         try {
@@ -50,7 +52,10 @@ class MessagingService {
             syncService.handleSyncRequest(msg.senderId, JSON.parse(packet.payload));
           } else if (packet.type === 'MESSAGE_BATCH') {
             syncService.handleMessageBatch(msg.senderId, JSON.parse(packet.payload)).then((list) => {
-              list.forEach((m) => onMessageReceived(m));
+              list.forEach(async (m) => {
+                await storageService.saveMessage(m);
+                onMessageReceived(m);
+              });
             });
           } else if (packet.payload?.callSignalType) {
             const signalType = packet.payload.callSignalType;
@@ -72,9 +77,11 @@ class MessagingService {
           }
           return;
         } catch (e) {
-          // Normal message
+          // Normal chat message
         }
       }
+
+      await storageService.saveMessage(msg);
       onMessageReceived(msg);
     });
 
@@ -97,16 +104,44 @@ class MessagingService {
   async sendMessage(peerId: string, message: Message, filePath?: string): Promise<void> {
     logger.info('MessagingService', `Sending P2P message ${message.id} to ${peerId}`);
 
+    // Step 1: Validate Peer
+    if (trustService.getTrustLevel(peerId) === 'BLOCKED') {
+      logger.warn('MessagingService', `Cannot send message to blocked peer ${peerId}`);
+      await storageService.saveMessage({ ...message, status: 'failed' });
+      return;
+    }
+
+    // Step 2 & 3: Check & Establish Secure AEAD Session if required
+    if (!secureMessagingService.isSessionSecured(peerId)) {
+      const contact = await storageService.getContact(peerId);
+      const peerPublicKey = contact?.deviceId || `key_${peerId}`;
+      const session = await secureMessagingService.initiateSecureSession(peerId, peerPublicKey);
+      if (!session || session.state !== 'SECURED') {
+        logger.warn('MessagingService', `Secure session establishment failed for peer ${peerId}. Queueing message locally.`);
+        await messageQueue.enqueue({ ...message, status: 'queued' });
+        await storageService.saveMessage({ ...message, status: 'queued' });
+        return;
+      }
+    }
+
+    // Step 4 & 5: Encrypt & Transmit
     try {
+      await messageQueue.updateMessageStatus(message.id, 'sending');
+      await storageService.saveMessage({ ...message, status: 'sending' });
+
       if (filePath && this.transport.sendAttachment) {
         await this.transport.sendAttachment(peerId, message, filePath);
       } else {
         await this.transport.sendMessage(peerId, message);
       }
+
+      await messageQueue.updateMessageStatus(message.id, 'sent');
+      await storageService.saveMessage({ ...message, status: 'sent' });
     } catch (err) {
       logger.error('MessagingService', `Error transmitting message ${message.id}:`, err);
       await messageQueue.enqueue(message);
       await messageQueue.incrementRetryCount(message.id);
+      await storageService.saveMessage({ ...message, status: 'queued' });
     }
   }
 
@@ -123,4 +158,3 @@ class MessagingService {
 
 export const messagingService = new MessagingService();
 export default messagingService;
-

@@ -255,19 +255,19 @@ export const useMessageStore = create<MessageState>((set, get) => ({
 
   clearMessages: async (conversationId?: string) => {
     if (conversationId) {
+      await storageService.deleteConversationMessages(conversationId);
       set((state) => {
         const newByConv = { ...state.messagesByConversation };
         const newMap = { ...state.messagesMap };
         delete newByConv[conversationId];
         delete newMap[conversationId];
-        storageService.saveMessagesMap(newMap);
         return { messagesByConversation: newByConv, messagesMap: newMap };
       });
-      logger.info('Messages', `Cleared messages for conversation: ${conversationId}`);
+      logger.info('Messages', `Cleared messages in SQLite for conversation: ${conversationId}`);
     } else {
       set({ messagesByConversation: {}, messagesMap: {}, sendingMessages: [] });
-      await storageService.saveMessagesMap({});
-      logger.info('Messages', 'Cleared all messages across all conversations');
+      await storageService.clearMessages();
+      logger.info('Messages', 'Cleared all messages across all conversations in SQLite');
     }
   },
 }));

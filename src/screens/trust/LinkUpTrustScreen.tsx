@@ -45,7 +45,7 @@ export const LinkUpTrustScreen: React.FC<Props> = ({ navigation }) => {
       const { identity } = await identityService.getOrInitializeIdentity();
       const pub = identity.publicKey || `lk_pub_${identity.id}`;
       setMyPublicKey(pub);
-      setMyFingerprint(cryptoService.computeFingerprint(pub));
+      setMyFingerprint(cryptoService.computeFingerprintSync(pub));
     };
     loadIdentity();
   }, []);

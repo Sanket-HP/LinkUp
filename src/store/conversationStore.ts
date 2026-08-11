@@ -18,6 +18,7 @@ interface ConversationState {
   addConversation: (conversation: Conversation) => Promise<void>;
   updateConversation: (id: string, updates: Partial<Conversation>) => Promise<void>;
   getOrCreateConversation: (peer: NearbyPeer) => Conversation;
+  getConversationByPeerId: (peerId: string) => Conversation | undefined;
   updateConversationLastMessage: (
     conversationId: string,
     lastMessageText: string,
@@ -138,6 +139,10 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
     storageService.saveConversations(updated);
     logger.info('Conversations', `Created new conversation with ${peer.name}`);
     return newConv;
+  },
+
+  getConversationByPeerId: (peerId: string) => {
+    return get().conversations.find((c) => c.peerId === peerId);
   },
 
   updateConversationLastMessage: (conversationId, lastMessageText, timestamp, incrementUnread = false) => {

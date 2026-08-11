@@ -21,6 +21,7 @@ import { Icon } from '../../components/common/Icon';
 import qrService, { QRPayload } from '../services/QRService';
 import contactService from '../services/ContactService';
 import trustService from '../../services/TrustService';
+import permissionService from '../../services/PermissionService';
 import { useQRScanStore } from '../../store/qrScanStore';
 import { useAuthStore } from '../../store/authStore';
 import { colors, radius, spacing } from '../../theme';
@@ -53,33 +54,11 @@ export const ScanQRCodeScreen: React.FC<ScanQRCodeScreenProps> = ({ onClose }) =
 
   // Camera permission verification
   const checkAndRequestCameraPermission = async () => {
-    logger.info('QR', '[QR] Camera permission check');
-    if (Platform.OS !== 'android') {
-      setHasCameraPermission(true);
-      return;
-    }
-
+    logger.info('QR', '[QR] Camera permission check via permissionService');
     setSystemDialogActive(true);
     try {
-      const granted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.CAMERA);
-      if (granted) {
-        logger.info('QR', '[QR] Camera permission granted');
-        setHasCameraPermission(true);
-      } else {
-        const reqResult = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA, {
-          title: 'LinkUp Camera Permission',
-          message: 'LinkUp requires camera access to scan QR codes for offline peer connections.',
-          buttonPositive: 'Grant Access',
-          buttonNegative: 'Cancel',
-        });
-        if (reqResult === PermissionsAndroid.RESULTS.GRANTED) {
-          logger.info('QR', '[QR] Camera permission granted');
-          setHasCameraPermission(true);
-        } else {
-          logger.warn('QR', `[QR] Camera permission ${reqResult}`);
-          setHasCameraPermission(false);
-        }
-      }
+      const granted = await permissionService.requestCameraPermission();
+      setHasCameraPermission(granted);
     } catch (err) {
       logger.error('QR', 'Error checking camera permission:', err);
       setHasCameraPermission(false);

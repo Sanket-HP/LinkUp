@@ -1,15 +1,20 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Modal,
   View,
   TouchableOpacity,
   StyleSheet,
   TouchableWithoutFeedback,
+  Animated,
+  useWindowDimensions,
+  ScrollView,
 } from 'react-native';
 import { AppText } from './AppText';
 import { Icon } from './Icon';
 import { colors, radius, shadows, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
+import { fadeIn, fadeOut, slideUp } from '../../utils/animations';
+import { triggerHaptic } from '../../utils/haptics';
 
 interface AppModalProps {
   visible: boolean;
@@ -24,30 +29,71 @@ export const AppModal: React.FC<AppModalProps> = ({
   title,
   children,
 }) => {
+  const { height } = useWindowDimensions();
   const themeMode = useSettingsStore((s) => s.themeMode);
   const isDark = themeMode === 'dark';
   const themeColors = isDark ? colors.dark : colors.light;
 
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(30)).current;
+
+  useEffect(() => {
+    if (visible) {
+      fadeIn(fadeAnim, 200).start();
+      slideUp(slideAnim, 30, 220).start();
+    } else {
+      fadeOut(fadeAnim, 150).start();
+    }
+  }, [visible]);
+
+  const handleClose = () => {
+    triggerHaptic('light');
+    onClose();
+  };
+
+  const maxModalHeight = Math.round(height * 0.82);
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <TouchableWithoutFeedback onPress={onClose}>
-        <View style={[styles.backdrop, { backgroundColor: themeColors.overlay }]}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={handleClose}>
+      <TouchableWithoutFeedback onPress={handleClose}>
+        <Animated.View style={[styles.backdrop, { backgroundColor: themeColors.overlay, opacity: fadeAnim }]}>
           <TouchableWithoutFeedback onPress={(e) => e.stopPropagation()}>
-            <View style={[styles.container, { backgroundColor: themeColors.card }]}>
+            <Animated.View
+              style={[
+                styles.container,
+                {
+                  backgroundColor: themeColors.card,
+                  maxHeight: maxModalHeight,
+                  transform: [{ translateY: slideAnim }],
+                },
+              ]}
+            >
               {title && (
                 <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
-                  <AppText variant="lg" weight="bold">
+                  <AppText variant="lg" weight="bold" style={{ flex: 1 }} numberOfLines={1}>
                     {title}
                   </AppText>
-                  <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+                  <TouchableOpacity
+                    onPress={handleClose}
+                    style={styles.closeBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Close dialog"
+                  >
                     <Icon name="plus" size={18} color={themeColors.textMuted} style={{ transform: [{ rotate: '45deg' }] }} />
                   </TouchableOpacity>
                 </View>
               )}
-              <View style={styles.content}>{children}</View>
-            </View>
+              <ScrollView
+                style={styles.scrollWrapper}
+                contentContainerStyle={styles.content}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
+                {children}
+              </ScrollView>
+            </Animated.View>
           </TouchableWithoutFeedback>
-        </View>
+        </Animated.View>
       </TouchableWithoutFeedback>
     </Modal>
   );
@@ -58,11 +104,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: spacing.lg,
+    padding: spacing.md,
   },
   container: {
     width: '100%',
-    maxWidth: 400,
+    maxWidth: 440,
     borderRadius: radius.xl,
     overflow: 'hidden',
     ...shadows.lg,
@@ -77,6 +123,10 @@ const styles = StyleSheet.create({
   },
   closeBtn: {
     padding: spacing.xs,
+    marginLeft: spacing.xs,
+  },
+  scrollWrapper: {
+    flexShrink: 1,
   },
   content: {
     padding: spacing.lg,

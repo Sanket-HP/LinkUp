@@ -1,4 +1,5 @@
 import { logger } from '../../utils/logger';
+import localFileStorageService from '../../services/LocalFileStorageService';
 
 class MediaStorageService {
   private tempStorage: Map<string, Map<number, string>> = new Map();
@@ -28,9 +29,10 @@ class MediaStorageService {
 
   finalizeTransfer(transferId: string, mediaId: string, fullData: string): string {
     const cleanMediaId = this.sanitizeFilename(mediaId);
-    const virtualUri = `file:///linkup/media/${cleanMediaId}`;
+    const virtualUri = `/data/user/0/com.linkup.app/files/LinkUp/media/images/${cleanMediaId}`;
     this.localStorage.set(virtualUri, fullData);
     this.tempStorage.delete(transferId);
+    localFileStorageService.registerFile(virtualUri, fullData.length);
     logger.info('MediaStorage', `Finalized media transfer ${transferId} -> ${virtualUri}`);
     return virtualUri;
   }

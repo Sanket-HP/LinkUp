@@ -1,10 +1,10 @@
 import { Message, DeliveryStatus } from '../models/types';
-import storageService from './StorageService';
+import queueRepository from '../repositories/QueueRepository';
 import trustService from './TrustService';
 import { logger } from '../utils/logger';
 
-const MAX_AUTO_RETRIES = 5;
-const QUEUE_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+export const MAX_AUTO_RETRIES = 5;
+export const QUEUE_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 class MessageQueue {
   private queue: Message[] = [];
@@ -12,12 +12,12 @@ class MessageQueue {
 
   async loadPersistedQueue(): Promise<Message[]> {
     try {
-      const stored = await storageService.getDeliveryQueue();
+      const stored = await queueRepository.getQueue();
       this.queue = stored || [];
-      logger.info('Queue', `Loaded ${this.queue.length} pending queued messages from local storage`);
+      logger.info('Queue', `Loaded ${this.queue.length} pending queued messages from SQLite database`);
       return this.queue;
     } catch (err) {
-      logger.error('Queue', 'Failed to load delivery queue:', err);
+      logger.error('Queue', 'Failed to load delivery queue from SQLite:', err);
       this.queue = [];
       return [];
     }
@@ -29,7 +29,6 @@ class MessageQueue {
       return true;
     }
     this.processedMessageIds.add(messageId);
-    // Keep set bounded to last 2000 items
     if (this.processedMessageIds.size > 2000) {
       const first = this.processedMessageIds.values().next().value;
       if (first) this.processedMessageIds.delete(first);
@@ -38,7 +37,6 @@ class MessageQueue {
   }
 
   async enqueue(message: Message): Promise<Message> {
-    // Check if recipient is blocked
     const recipientId = message.receiverId || message.recipientId;
     if (recipientId && trustService.getTrustLevel(recipientId) === 'BLOCKED') {
       logger.warn('Queue', `Cannot enqueue message for blocked user ${recipientId}`);
@@ -54,16 +52,16 @@ class MessageQueue {
     };
 
     this.queue = [queuedMsg, ...this.queue.filter((m) => m.id !== message.id)];
-    await storageService.saveDeliveryQueue(this.queue);
+    await queueRepository.enqueue(queuedMsg);
 
-    logger.info('Queue', `Enqueued message ${message.id} for peer ${recipientId}`);
+    logger.info('Queue', `Enqueued message ${message.id} for peer ${recipientId} in SQLite`);
     return queuedMsg;
   }
 
   async dequeue(messageId: string): Promise<void> {
     this.queue = this.queue.filter((m) => m.id !== messageId);
-    await storageService.saveDeliveryQueue(this.queue);
-    logger.info('Queue', `Dequeued message ${messageId}`);
+    await queueRepository.dequeue(messageId);
+    logger.info('Queue', `Dequeued message ${messageId} from SQLite`);
   }
 
   async cancelQueuedMessage(messageId: string): Promise<void> {
@@ -95,26 +93,32 @@ class MessageQueue {
     if (isTerminal) {
       await this.dequeue(messageId);
     } else {
-      await storageService.saveDeliveryQueue(this.queue);
+      await queueRepository.updateStatus(messageId, status);
     }
   }
 
   async incrementRetryCount(messageId: string): Promise<void> {
+    let targetMsg: Message | undefined;
     this.queue = this.queue.map((m) => {
       if (m.id === messageId) {
         const count = (m.retryCount || 0) + 1;
         const isExpired = Date.now() - (m.timestamp || Date.now()) > QUEUE_EXPIRY_MS;
         const failed = count >= MAX_AUTO_RETRIES || isExpired;
-        return {
+        const newStatus: DeliveryStatus = failed ? 'failed' : 'queued';
+        targetMsg = {
           ...m,
           retryCount: count,
           lastAttemptAt: Date.now(),
-          status: failed ? ('failed' as DeliveryStatus) : ('queued' as DeliveryStatus),
+          status: newStatus,
         };
+        return targetMsg;
       }
       return m;
     });
-    await storageService.saveDeliveryQueue(this.queue);
+
+    if (targetMsg) {
+      await queueRepository.updateAttempts(messageId, targetMsg.retryCount || 0, targetMsg.status);
+    }
   }
 
   getPendingMessages(): Message[] {

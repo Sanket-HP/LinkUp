@@ -1,40 +1,42 @@
 import { MessagingTransport } from '../transports/MessagingTransport';
 import { realNearbyTransport } from '../transports/RealNearbyTransport';
-import { mockMessagingTransport } from '../transports/MockMessagingTransport';
 import { NearbyPeer } from '../models/types';
+import identityService from './IdentityService';
 import { logger } from '../utils/logger';
 
 class DiscoveryService {
   private transport: MessagingTransport;
   private isScanning: boolean = false;
+  private discoveredPeers: Map<string, NearbyPeer> = new Map();
 
   constructor(transport?: MessagingTransport) {
     this.transport = transport || realNearbyTransport;
   }
 
-  setTransport(newTransport: MessagingTransport) {
-    this.transport = newTransport;
-  }
-
-  useTransportMode(mode: 'real' | 'mock') {
-    if (mode === 'mock') {
-      this.transport = mockMessagingTransport;
-    } else {
-      this.transport = realNearbyTransport;
-    }
-  }
-
   async startDiscovery(onPeerDiscovered: (peer: NearbyPeer) => void): Promise<void> {
     if (this.isScanning) return;
     this.isScanning = true;
-    logger.info('DiscoveryService', 'Starting discovery service with real nearby transport');
+    logger.info('DiscoveryService', 'Starting discovery service with RealNearbyTransport');
 
-    this.transport.onPeerDiscovered(onPeerDiscovered);
+    const currentUser = identityService.getCurrentUser();
+    const currentDeviceId = currentUser?.deviceId || 'usr_me';
+
+    this.transport.onPeerDiscovered((peer) => {
+      // Filter out current device
+      if (peer.id === currentDeviceId || peer.deviceId === currentDeviceId) {
+        return;
+      }
+      // Deduplicate peers by stable device ID
+      this.discoveredPeers.set(peer.id, peer);
+      onPeerDiscovered(peer);
+    });
+
     await this.transport.startDiscovery();
   }
 
   async stopDiscovery(): Promise<void> {
     this.isScanning = false;
+    this.discoveredPeers.clear();
     logger.info('DiscoveryService', 'Stopping discovery service');
     await this.transport.stopDiscovery();
   }
@@ -44,7 +46,12 @@ class DiscoveryService {
   }
 
   async disconnectPeer(peerId: string): Promise<void> {
+    this.discoveredPeers.delete(peerId);
     await this.transport.disconnect(peerId);
+  }
+
+  getDiscoveredPeers(): NearbyPeer[] {
+    return Array.from(this.discoveredPeers.values());
   }
 
   getIsScanning(): boolean {

@@ -1,102 +1,111 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import trustRepository from '../repositories/TrustRepository';
 import { TrustLevel, TrustRecord } from '../models/trustTypes';
 import cryptoService from './CryptoService';
 import contactService from '../contacts/services/ContactService';
 import { logger } from '../utils/logger';
-
-const TRUST_STORAGE_KEY = 'linkup_trust_records_v1';
 
 class TrustService {
   private trustRecords: Map<string, TrustRecord> = new Map();
 
   async loadTrustRecords(): Promise<TrustRecord[]> {
     try {
-      const data = await AsyncStorage.getItem(TRUST_STORAGE_KEY);
-      if (data) {
-        const parsed: TrustRecord[] = JSON.parse(data);
-        this.trustRecords.clear();
-        parsed.forEach((r) => this.trustRecords.set(r.userId, r));
-      }
-      logger.info('TrustService', `Loaded ${this.trustRecords.size} trust records from local storage`);
+      const records = await trustRepository.getTrustRecords();
+      this.trustRecords.clear();
+      records.forEach((r: any) => {
+        const tr: TrustRecord = {
+          userId: r.peerId || r.userId,
+          deviceId: r.deviceId || `dev_${(r.peerId || r.userId || '').slice(-6)}`,
+          displayName: r.displayName || `Peer ${(r.peerId || '').slice(-4)}`,
+          publicKey: r.publicKey || '',
+          fingerprint: r.fingerprint || '',
+          trustLevel: (r.trustLevel as TrustLevel) || 'UNVERIFIED',
+          verificationCode: r.verificationCode || this.computeVerificationCode(r.peerId || ''),
+          verifiedAt: r.verifiedAt || r.updatedAt,
+          blockedAt: r.blockedAt,
+          updatedAt: r.updatedAt || Date.now(),
+        };
+        this.trustRecords.set(tr.userId, tr);
+      });
+      logger.info('TrustService', `Loaded ${this.trustRecords.size} trust records from SQLite database`);
       return Array.from(this.trustRecords.values());
     } catch (err) {
-      logger.error('TrustService', 'Failed to load trust records:', err);
-      return [];
+      logger.error('TrustService', 'Failed to load trust records from SQLite:', err);
+      return Array.from(this.trustRecords.values());
     }
   }
 
-  async saveTrustRecords(): Promise<void> {
-    try {
-      const records = Array.from(this.trustRecords.values());
-      await AsyncStorage.setItem(TRUST_STORAGE_KEY, JSON.stringify(records));
-    } catch (err) {
-      logger.error('TrustService', 'Failed to save trust records:', err);
-    }
+  async getAllRecords(): Promise<TrustRecord[]> {
+    return this.loadTrustRecords();
+  }
+
+  computeVerificationCode(myPubKey: string, peerPubKey?: string): string {
+    const combined = myPubKey + '::' + (peerPubKey || '');
+    return Math.abs(cryptoService.sha256Sync(combined).split('').reduce((a, b) => a + b.charCodeAt(0), 0) % 900000 + 100000).toString();
+  }
+
+  getTrustLevel(userId: string): TrustLevel {
+    return this.trustRecords.get(userId)?.trustLevel || 'UNVERIFIED';
   }
 
   getTrustRecord(userId: string): TrustRecord | undefined {
     return this.trustRecords.get(userId);
   }
 
-  getTrustLevel(userId: string): TrustLevel {
-    if (contactService.isBlocked(userId)) return 'BLOCKED';
-    const record = this.trustRecords.get(userId);
-    if (!record) return 'UNKNOWN';
-    return record.trustLevel;
-  }
-
-  computeVerificationCode(myPubKey: string, peerPubKey: string): string {
-    const combined = [myPubKey, peerPubKey].sort().join(':');
-    const fp = cryptoService.computeFingerprint(combined);
-    // Return 6-digit numeric SAS code
-    let numeric = 0;
-    for (let i = 0; i < fp.length; i++) {
-      numeric = (numeric * 31 + fp.charCodeAt(i)) % 1000000;
-    }
-    return numeric.toString().padStart(6, '0');
-  }
-
   async setTrustLevel(
     userId: string,
     displayName: string,
     publicKey: string,
-    level: TrustLevel
+    trustLevel: Exclude<TrustLevel, 'UNKNOWN'>
   ): Promise<TrustRecord> {
-    const fingerprint = cryptoService.computeFingerprint(publicKey || `lk_pub_${userId}`);
     const existing = this.trustRecords.get(userId);
+    const fingerprint = await cryptoService.computeFingerprint(publicKey);
 
-    const record: TrustRecord = {
+    const updatedRecord: TrustRecord = {
       userId,
-      deviceId: existing?.deviceId || userId,
-      displayName: displayName || existing?.displayName || 'Peer User',
-      publicKey: publicKey || existing?.publicKey || '',
+      deviceId: existing?.deviceId || `dev_${userId.slice(-6)}`,
+      displayName,
+      publicKey,
       fingerprint,
-      trustLevel: level,
-      verificationCode: existing?.verificationCode,
-      verifiedAt: level === 'VERIFIED' || level === 'TRUSTED' ? Date.now() : existing?.verifiedAt,
-      blockedAt: level === 'BLOCKED' ? Date.now() : undefined,
+      trustLevel,
+      verificationCode: existing?.verificationCode || this.computeVerificationCode(userId, publicKey),
+      verifiedAt: trustLevel === 'VERIFIED' ? Date.now() : existing?.verifiedAt,
+      blockedAt: trustLevel === 'BLOCKED' ? Date.now() : existing?.blockedAt,
       updatedAt: Date.now(),
     };
 
-    this.trustRecords.set(userId, record);
-    await this.saveTrustRecords();
+    this.trustRecords.set(userId, updatedRecord);
 
-    if (level === 'BLOCKED') {
+    await trustRepository.saveTrustRecord({
+      id: `tr_${userId}`,
+      peerId: userId,
+      fingerprint,
+      trustLevel,
+      createdAt: existing?.verifiedAt || Date.now(),
+      updatedAt: Date.now(),
+    });
+
+    if (trustLevel === 'BLOCKED') {
       await contactService.blockContact(userId);
-    } else if (level === 'VERIFIED' || level === 'TRUSTED') {
-      await contactService.markContactVerified(userId);
+    } else if (trustLevel === 'UNVERIFIED' && existing?.trustLevel === 'BLOCKED') {
+      await contactService.unblockContact(userId);
     }
 
-    logger.info('TrustService', `Set trust level for ${displayName} (${userId}) -> ${level}`);
-    return record;
+    logger.info('TrustService', `Updated trust level for ${userId} to ${trustLevel} in SQLite`);
+    return updatedRecord;
   }
 
-  getAllRecords(): TrustRecord[] {
-    return Array.from(this.trustRecords.values());
-  }
+  async verifyOutofBandFingerprint(userId: string, scannedFingerprint: string): Promise<boolean> {
+    const record = this.trustRecords.get(userId);
+    if (!record) {
+      logger.warn('TrustService', `Cannot verify fingerprint: user ${userId} not found`);
+      return false;
+    }
 
-  getRecordsByLevel(level: TrustLevel): TrustRecord[] {
-    return this.getAllRecords().filter((r) => r.trustLevel === level);
+    const isValid = record.fingerprint === scannedFingerprint;
+    if (isValid) {
+      await this.setTrustLevel(userId, record.displayName, record.publicKey, 'VERIFIED');
+    }
+    return isValid;
   }
 }
 

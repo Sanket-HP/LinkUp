@@ -100,7 +100,7 @@ export const ContactsScreen: React.FC<Props> = ({ navigation }) => {
           {(['all', 'connected', 'nearby'] as TabType[]).map((tab) => (
             <TouchableOpacity
               key={tab}
-              activeOpacity={0.7}
+              activeOpacity={0.75}
               onPress={() => {
                 triggerHaptic('light');
                 setActiveTab(tab);
@@ -117,6 +117,7 @@ export const ContactsScreen: React.FC<Props> = ({ navigation }) => {
                 weight={activeTab === tab ? 'bold' : 'medium'}
                 colorKey={activeTab === tab ? 'primary' : 'textMuted'}
                 style={{ textTransform: 'capitalize' }}
+                numberOfLines={1}
               >
                 {tab} ({tab === 'all' ? peers.length : peers.filter((p) => p.status === tab).length})
               </AppText>
@@ -130,6 +131,10 @@ export const ContactsScreen: React.FC<Props> = ({ navigation }) => {
           keyExtractor={(item) => item.id}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={5}
+          removeClippedSubviews={true}
           renderItem={({ item }) => (
             <View
               style={[
@@ -145,17 +150,17 @@ export const ContactsScreen: React.FC<Props> = ({ navigation }) => {
                 onPress={() => handleOpenProfile(item)}
                 style={styles.infoBox}
               >
-                <AppText variant="sm" weight="bold">
+                <AppText variant="sm" weight="bold" numberOfLines={1} ellipsizeMode="tail">
                   {item.name}
                 </AppText>
-                <AppText variant="xs" colorKey="textSecondary">
+                <AppText variant="xs" colorKey="textSecondary" numberOfLines={1} ellipsizeMode="tail">
                   {item.username}
                 </AppText>
                 <StatusBadge status={item.status} />
               </TouchableOpacity>
 
               <TouchableOpacity
-                activeOpacity={0.7}
+                activeOpacity={0.75}
                 onPress={() => handleStartChat(item)}
                 accessibilityLabel={`Message ${item.name}`}
                 accessibilityRole="button"
@@ -220,9 +225,9 @@ const styles = StyleSheet.create({
     marginRight: spacing.xs,
   },
   chatIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },

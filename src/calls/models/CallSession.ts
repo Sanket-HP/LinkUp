@@ -10,7 +10,8 @@ export type CallState =
   | 'ended'
   | 'failed'
   | 'declined'
-  | 'busy';
+  | 'busy'
+  | 'timeout';
 
 export interface CallSession {
   callId: string;
@@ -33,7 +34,8 @@ export type CallResult =
   | 'declined'
   | 'cancelled'
   | 'failed'
-  | 'busy';
+  | 'busy'
+  | 'timeout';
 
 export interface CallHistoryItem {
   id: string;

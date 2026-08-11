@@ -1,11 +1,11 @@
 import React from 'react';
-import { View, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Image, useWindowDimensions } from 'react-native';
 import { AppText } from '../common/AppText';
 import { Icon } from '../common/Icon';
 import { Message, DeliveryStatus } from '../../models/types';
 import { colors, radius, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
-import { formatTimestamp, format12HourTime } from '../../utils/formatters';
+import { format12HourTime } from '../../utils/formatters';
 
 interface MessageBubbleProps {
   message: Message;
@@ -13,6 +13,7 @@ interface MessageBubbleProps {
 }
 
 export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }) => {
+  const { width: screenWidth } = useWindowDimensions();
   const themeMode = useSettingsStore((s) => s.themeMode);
   const isDark = themeMode === 'dark';
   const themeColors = isDark ? colors.dark : colors.light;
@@ -51,14 +52,17 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
+  const maxBubbleWidth = Math.min(Math.round(screenWidth * 0.82), 480);
+  const imageWidth = Math.min(Math.round(screenWidth * 0.65), 240);
+
   const renderAttachmentContent = () => {
     const type = message.type || message.attachment?.type || 'file';
     const textColor = isOutgoing ? (isDark ? themeColors.textOnPrimary : '#FFFFFF') : themeColors.text;
 
     if (type === 'image' && message.mediaUrl) {
       return (
-        <View style={styles.imageCard}>
-          <Image source={{ uri: message.mediaUrl }} style={styles.attachmentImage} resizeMode="cover" />
+        <View style={[styles.imageCard, { width: imageWidth }]}>
+          <Image source={{ uri: message.mediaUrl }} style={[styles.attachmentImage, { width: imageWidth }]} resizeMode="cover" />
           {message.text && message.text !== `Sent attachment: ${message.fileName}` && (
             <AppText variant="sm" color={textColor} style={{ marginTop: spacing.xs }}>
               {message.text}
@@ -74,11 +78,11 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
           <View style={[styles.voicePlayBtn, { backgroundColor: isOutgoing ? 'rgba(255,255,255,0.2)' : themeColors.primary }]}>
             <Icon name="mic" size={16} color="#FFFFFF" />
           </View>
-          <View style={{ marginLeft: spacing.xs, flex: 1 }}>
-            <AppText variant="sm" weight="bold" color={textColor}>
+          <View style={{ marginLeft: spacing.xs, flex: 1, flexShrink: 1 }}>
+            <AppText variant="sm" weight="bold" color={textColor} numberOfLines={1}>
               Voice Note ({message.duration ? `${message.duration}s` : 'Audio'})
             </AppText>
-            <AppText variant="xs" color={isOutgoing ? 'rgba(255,255,255,0.8)' : themeColors.textMuted}>
+            <AppText variant="xs" color={isOutgoing ? 'rgba(255,255,255,0.8)' : themeColors.textMuted} numberOfLines={1}>
               Offline P2P Audio
             </AppText>
           </View>
@@ -92,11 +96,11 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
         <View style={[styles.fileIconBox, { backgroundColor: isOutgoing ? 'rgba(255,255,255,0.2)' : themeColors.surface }]}>
           <Icon name="lock" size={18} color={isOutgoing ? '#FFFFFF' : themeColors.primary} />
         </View>
-        <View style={{ marginLeft: spacing.xs, flex: 1 }}>
-          <AppText variant="sm" weight="bold" color={textColor} numberOfLines={1}>
+        <View style={{ marginLeft: spacing.xs, flex: 1, flexShrink: 1 }}>
+          <AppText variant="sm" weight="bold" color={textColor} numberOfLines={1} ellipsizeMode="tail">
             {message.fileName || message.text || 'File Attachment'}
           </AppText>
-          <AppText variant="xs" color={isOutgoing ? 'rgba(255,255,255,0.8)' : themeColors.textMuted}>
+          <AppText variant="xs" color={isOutgoing ? 'rgba(255,255,255,0.8)' : themeColors.textMuted} numberOfLines={1}>
             {formatFileSize(message.fileSize)} · P2P Direct
           </AppText>
         </View>
@@ -114,6 +118,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
       <View
         style={[
           styles.bubble,
+          { maxWidth: maxBubbleWidth },
           isOutgoing
             ? [styles.outgoingBubble, { backgroundColor: themeColors.primary }]
             : [styles.incomingBubble, { backgroundColor: themeColors.surfaceVariant }],
@@ -132,7 +137,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
         )}
 
         {/* Transfer Progress Indicator */}
-        {message.status === 'sending' && (message.transferProgress !== undefined) && (
+        {message.status === 'sending' && message.transferProgress !== undefined && (
           <View style={styles.progressContainer}>
             <View style={[styles.progressBar, { width: `${message.transferProgress}%`, backgroundColor: isOutgoing ? '#FFFFFF' : themeColors.primary }]} />
             <AppText variant="xs" style={{ fontSize: 9, color: isOutgoing ? '#FFFFFF' : themeColors.textMuted, marginTop: 2 }}>
@@ -168,6 +173,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
         <TouchableOpacity
           onPress={() => onRetry && onRetry(message)}
           style={styles.retryButton}
+          accessibilityRole="button"
+          accessibilityLabel="Retry failed message"
         >
           <AppText variant="xs" colorKey="error" weight="medium">
             Transfer failed. Tap to retry
@@ -190,7 +197,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   bubble: {
-    maxWidth: '82%',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.lg,
@@ -205,13 +211,11 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xxs,
   },
   imageCard: {
-    width: 200,
     borderRadius: radius.md,
     overflow: 'hidden',
     marginBottom: spacing.xs,
   },
   attachmentImage: {
-    width: '100%',
     height: 140,
     borderRadius: radius.sm,
   },
@@ -219,7 +223,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: spacing.xs,
-    minWidth: 180,
+    minWidth: 160,
   },
   fileIconBox: {
     width: 34,
@@ -232,7 +236,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: spacing.xs,
-    minWidth: 160,
+    minWidth: 150,
   },
   voicePlayBtn: {
     width: 32,
@@ -267,4 +271,3 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
   },
 });
-

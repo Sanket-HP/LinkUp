@@ -115,6 +115,7 @@ export interface MessageBatchPayload {
   messages: MessagePayload[];
 }
 
+export const LINKUP_SERVICE_ID = 'com.linkup.app.p2p.v1';
 const CURRENT_PROTOCOL_VERSION = 1;
 const MAX_PACKET_SIZE_BYTES = 500 * 1024; // 500 KB ceiling
 

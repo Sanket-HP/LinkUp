@@ -88,7 +88,7 @@ export const LinkUpSecuritySettingsScreen: React.FC<Props> = ({ navigation }) =>
         return;
       }
 
-      const isCurrentValid = authService.verifyPassword(currentPassword, cred.salt, cred.verifier);
+      const isCurrentValid = await authService.verifyPassword(currentPassword, cred.salt, cred.verifier);
       if (!isCurrentValid) {
         Alert.alert('Security Error', 'Incorrect current password.');
         return;
@@ -96,7 +96,7 @@ export const LinkUpSecuritySettingsScreen: React.FC<Props> = ({ navigation }) =>
 
       // Generate new salt & verifier
       const newSalt = authService.generateSalt();
-      const newVerifier = authService.hashPassword(newPassword, newSalt);
+      const newVerifier = await authService.hashPassword(newPassword, newSalt);
       await storageService.saveAuthCredential({ salt: newSalt, verifier: newVerifier });
 
       Alert.alert('Password Changed', 'Your local LinkUp password has been updated securely.');

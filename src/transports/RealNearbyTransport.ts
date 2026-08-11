@@ -10,6 +10,7 @@ import {
   AttachmentHeaderPayload,
   createPacket,
   parseAndValidatePacket,
+  LINKUP_SERVICE_ID,
 } from './protocol';
 import { generateId } from '../utils/idGenerator';
 import { logger } from '../utils/logger';
@@ -20,7 +21,7 @@ import secureMessagingService from '../services/SecureMessagingService';
 import connectionManager from '../services/ConnectionManager';
 
 const { LinkUpNearbyModule } = NativeModules;
-const SERVICE_ID = 'com.linkup.app.p2p.v1';
+const SERVICE_ID = LINKUP_SERVICE_ID;
 
 interface EndpointSession {
   endpointId: string;

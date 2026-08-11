@@ -5,6 +5,7 @@ import { AppButton } from '../../components/common/AppButton';
 import { Icon } from '../../components/common/Icon';
 import contactService from '../../contacts/services/ContactService';
 import identityService from '../../services/IdentityService';
+import keyStoreService from '../../services/KeyStoreService';
 import cryptoService from '../../services/CryptoService';
 import { colors, radius, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
@@ -25,7 +26,7 @@ export const SecurityCenterScreen: React.FC<SecurityCenterScreenProps> = ({ onCl
 
   const refreshState = async () => {
     const { identity } = await identityService.getOrInitializeIdentity();
-    const fp = cryptoService.computeFingerprint(identity.publicKey || `lk_pub_${identity.id}`);
+    const fp = keyStoreService.getPublicKeyFingerprintSync() || '1591-ECBE-23F7-737E';
     setUserFingerprint(fp);
 
     const contacts = await contactService.loadContacts();

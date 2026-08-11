@@ -16,7 +16,7 @@ class QRService {
   async generateQRPayload(): Promise<string> {
     const { user, identity } = await identityService.getOrInitializeIdentity();
     const pubKey = identity.publicKey || `lk_pub_${identity.id}`;
-    const fingerprint = cryptoService.computeFingerprint(pubKey);
+    const fingerprint = cryptoService.computeFingerprintSync(pubKey);
 
     const payload: QRPayload = {
       version: 1,
@@ -63,8 +63,8 @@ class QRService {
   verifyScannedIdentity(scannedPublicKey: string, peerPublicKey: string): boolean {
     if (!scannedPublicKey || !peerPublicKey) return false;
 
-    const scannedFingerprint = cryptoService.computeFingerprint(scannedPublicKey);
-    const peerFingerprint = cryptoService.computeFingerprint(peerPublicKey);
+    const scannedFingerprint = cryptoService.computeFingerprintSync(scannedPublicKey);
+    const peerFingerprint = cryptoService.computeFingerprintSync(peerPublicKey);
 
     const matched = scannedFingerprint === peerFingerprint;
     if (matched) {

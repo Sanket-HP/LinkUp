@@ -1,11 +1,12 @@
-import React from 'react';
-import { View, StyleSheet, Image } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, StyleSheet, Image, Animated } from 'react-native';
 import { AppText } from './AppText';
 import { AppButton } from './AppButton';
 import { Icon, IconName } from './Icon';
 import { colors, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
 import { BRAND_ASSETS } from '../../constants/assets';
+import { fadeIn, slideUp } from '../../utils/animations';
 
 interface EmptyStateProps {
   icon?: IconName;
@@ -28,8 +29,24 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   const isDark = themeMode === 'dark';
   const themeColors = isDark ? colors.dark : colors.light;
 
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(20)).current;
+
+  useEffect(() => {
+    fadeIn(fadeAnim, 250).start();
+    slideUp(slideAnim, 20, 280).start();
+  }, [title]);
+
   return (
-    <View style={styles.container}>
+    <Animated.View
+      style={[
+        styles.container,
+        {
+          opacity: fadeAnim,
+          transform: [{ translateY: slideAnim }],
+        },
+      ]}
+    >
       <View style={[styles.iconCircle, { backgroundColor: themeColors.surfaceVariant }]}>
         {useBrandLogo ? (
           <Image source={BRAND_ASSETS.smallAppMark} style={styles.brandLogo} resizeMode="contain" />
@@ -54,7 +71,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           style={styles.button}
         />
       )}
-    </View>
+    </Animated.View>
   );
 };
 
@@ -63,8 +80,9 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: spacing.xl,
-    minHeight: 250,
+    padding: spacing.lg,
+    minHeight: 220,
+    width: '100%',
   },
   iconCircle: {
     width: 72,
@@ -85,7 +103,7 @@ const styles = StyleSheet.create({
   },
   description: {
     marginBottom: spacing.lg,
-    maxWidth: 280,
+    maxWidth: 320,
   },
   button: {
     minWidth: 140,

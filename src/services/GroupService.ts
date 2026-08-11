@@ -1,210 +1,290 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import groupRepository from '../repositories/GroupRepository';
+import { Group, GroupMember as DBGroupMember, Message } from '../models/types';
 import { LinkUpGroup, GroupMember, GroupRole, GroupInvitePayload } from '../models/groupTypes';
 import identityService from './IdentityService';
 import messagingService from './MessagingService';
+import storageService from './StorageService';
+import messageQueue from './MessageQueue';
 import { generateId } from '../utils/idGenerator';
 import { logger } from '../utils/logger';
 
-const GROUPS_STORAGE_KEY = 'linkup_groups_v1';
-
 class GroupService {
-  private groups: Map<string, LinkUpGroup> = new Map();
-
   async loadGroups(): Promise<LinkUpGroup[]> {
     try {
-      const data = await AsyncStorage.getItem(GROUPS_STORAGE_KEY);
-      if (data) {
-        const parsed: LinkUpGroup[] = JSON.parse(data);
-        this.groups.clear();
-        parsed.forEach((g) => this.groups.set(g.groupId, g));
+      const dbGroups = await groupRepository.getGroups();
+      const result: LinkUpGroup[] = [];
+
+      for (const g of dbGroups) {
+        const members = await groupRepository.getGroupMembers(g.id);
+        const owner = members.find((m) => m.role === 'OWNER');
+        const admins = members.filter((m) => m.role === 'ADMIN' || m.role === 'OWNER').map((m) => m.userId);
+
+        result.push({
+          groupId: g.id,
+          name: g.name,
+          description: g.description || '',
+          avatar: g.avatarPath || '',
+          ownerId: owner ? owner.userId : g.creatorId,
+          adminIds: admins,
+          members: members.map((m) => ({
+            userId: m.userId,
+            displayName: `User ${m.userId.slice(-4)}`,
+            role: (m.role as GroupRole) || 'MEMBER',
+            joinedAt: m.joinedAt,
+          })),
+          isPrivate: false,
+          createdAt: g.createdAt,
+          updatedAt: g.updatedAt,
+          epochVersion: 1,
+        });
       }
-      logger.info('GroupService', `Loaded ${this.groups.size} LinkUp groups from local storage`);
-      return Array.from(this.groups.values());
+
+      logger.info('GroupService', `Loaded ${result.length} LinkUp groups from SQLite database`);
+      return result;
     } catch (err) {
-      logger.error('GroupService', 'Failed to load groups:', err);
+      logger.error('GroupService', 'Failed to load groups from SQLite database:', err);
       return [];
     }
   }
 
-  async saveGroups(): Promise<void> {
-    try {
-      const array = Array.from(this.groups.values());
-      await AsyncStorage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(array));
-    } catch (err) {
-      logger.error('GroupService', 'Failed to save groups:', err);
-    }
+  async getAllGroups(): Promise<LinkUpGroup[]> {
+    return this.loadGroups();
   }
 
-  getGroup(groupId: string): LinkUpGroup | undefined {
-    return this.groups.get(groupId);
+  async getGroup(groupId: string): Promise<LinkUpGroup | null> {
+    const groups = await this.loadGroups();
+    return groups.find((g) => g.groupId === groupId) || null;
   }
 
-  getAllGroups(): LinkUpGroup[] {
-    return Array.from(this.groups.values());
-  }
+  async createGroup(name: string, description = '', isPrivate = false): Promise<LinkUpGroup> {
+    const user = identityService.getCurrentUser();
+    const currentUserId = user?.id || 'usr_me';
+    const groupId = 'grp_' + generateId('g');
 
-  async createGroup(name: string, description = '', avatar = 'cyber-core', isPrivate = false): Promise<LinkUpGroup> {
-    const { user } = await identityService.getOrInitializeIdentity();
-    const groupId = generateId('grp');
+    const newGroup: Group = {
+      id: groupId,
+      name,
+      description,
+      avatarPath: '',
+      creatorId: currentUserId,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
 
-    const ownerMember: GroupMember = {
-      userId: user.id,
-      displayName: user.displayName || user.name,
-      avatar: user.avatar || avatar,
+    const ownerMember: DBGroupMember = {
+      groupId,
+      userId: currentUserId,
       role: 'OWNER',
       joinedAt: Date.now(),
     };
 
-    const newGroup: LinkUpGroup = {
-      groupId,
-      name,
-      description,
-      avatar,
-      ownerId: user.id,
-      adminIds: [user.id],
-      members: [ownerMember], // NO artificial application-level limit on members
+    await groupRepository.saveGroup(newGroup, [ownerMember]);
+    logger.info('GroupService', `Created group ${name} (${groupId}) in SQLite database.`);
+
+    const linkUpGroup: LinkUpGroup = {
+      groupId: newGroup.id,
+      name: newGroup.name,
+      description: newGroup.description || '',
+      avatar: '',
+      ownerId: currentUserId,
+      adminIds: [currentUserId],
+      members: [
+        {
+          userId: currentUserId,
+          displayName: user?.displayName || 'Me',
+          role: 'OWNER',
+          joinedAt: Date.now(),
+        },
+      ],
       isPrivate,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
+      createdAt: newGroup.createdAt,
+      updatedAt: newGroup.updatedAt,
       epochVersion: 1,
-      unreadCount: 0,
     };
 
-    this.groups.set(groupId, newGroup);
-    await this.saveGroups();
-    logger.info('GroupService', `Created group ${name} (${groupId}) with 0 member limits.`);
-    return newGroup;
+    return linkUpGroup;
   }
 
-  async addMember(groupId: string, memberUser: { userId: string; displayName: string; avatar?: string }): Promise<LinkUpGroup> {
-    const group = this.groups.get(groupId);
-    if (!group) throw new Error('Group not found');
+  async joinGroupFromInvite(inviteJson: string): Promise<LinkUpGroup> {
+    try {
+      const invite: GroupInvitePayload = JSON.parse(inviteJson);
+      if (!invite.groupId || !invite.name) {
+        throw new Error('Invalid group invite payload');
+      }
 
-    const exists = group.members.some((m) => m.userId === memberUser.userId);
-    if (!exists) {
-      const newMember: GroupMember = {
-        userId: memberUser.userId,
-        displayName: memberUser.displayName,
-        avatar: memberUser.avatar || 'cyber-core',
-        role: 'MEMBER',
+      const user = identityService.getCurrentUser();
+      const currentUserId = user?.id || 'usr_me';
+
+      const existingGroups = await groupRepository.getGroups();
+      let targetGroup = existingGroups.find((g) => g.id === invite.groupId);
+
+      // Sequence Step 1: Create Group in SQLite if missing
+      if (!targetGroup) {
+        targetGroup = {
+          id: invite.groupId,
+          name: invite.name,
+          description: invite.description || '',
+          avatarPath: invite.avatar || '',
+          creatorId: invite.ownerId,
+          createdAt: invite.createdAt || Date.now(),
+          updatedAt: Date.now(),
+        };
+
+        const ownerMember: DBGroupMember = {
+          groupId: invite.groupId,
+          userId: invite.ownerId,
+          role: 'OWNER',
+          joinedAt: invite.createdAt || Date.now(),
+        };
+
+        await groupRepository.saveGroup(targetGroup, [ownerMember]);
+      }
+
+      // Sequence Step 2: Add current user as member & persist membership in SQLite
+      const existingMembers = await groupRepository.getGroupMembers(invite.groupId);
+      const isAlreadyMember = existingMembers.some((m) => m.userId === currentUserId);
+
+      if (!isAlreadyMember) {
+        const newMember: DBGroupMember = {
+          groupId: invite.groupId,
+          userId: currentUserId,
+          role: 'MEMBER',
+          joinedAt: Date.now(),
+        };
+        await groupRepository.saveGroup(targetGroup, [...existingMembers, newMember]);
+      }
+
+      // Sequence Step 3: Load group from SQLite and return
+      const updatedGroup = await this.getGroup(invite.groupId);
+      if (!updatedGroup) {
+        throw new Error('Failed to load group after joining');
+      }
+
+      logger.info('GroupService', `Successfully joined group ${invite.name} (${invite.groupId}) from invite.`);
+      return updatedGroup;
+    } catch (err: any) {
+      logger.error('GroupService', 'Failed to join group from invite:', err);
+      throw new Error(`Group invitation invalid: ${err.message}`);
+    }
+  }
+
+  async addMember(groupId: string, userId: string, role: GroupRole = 'MEMBER'): Promise<void> {
+    const existingGroup = await groupRepository.getGroups();
+    const target = existingGroup.find((g) => g.id === groupId);
+    if (!target) return;
+
+    const members = await groupRepository.getGroupMembers(groupId);
+    if (!members.some((m) => m.userId === userId)) {
+      const newMember: DBGroupMember = {
+        groupId,
+        userId,
+        role: role as any,
         joinedAt: Date.now(),
       };
-      group.members.push(newMember); // No artificial limit check!
-      group.updatedAt = Date.now();
-      await this.saveGroups();
-      logger.info('GroupService', `Added member ${memberUser.displayName} to group ${group.name}`);
+      await groupRepository.saveGroup(target, [...members, newMember]);
     }
-    return group;
   }
 
-  async removeMember(groupId: string, memberId: string): Promise<LinkUpGroup> {
-    const group = this.groups.get(groupId);
-    if (!group) throw new Error('Group not found');
-
-    group.members = group.members.filter((m) => m.userId !== memberId);
-    group.adminIds = group.adminIds.filter((id) => id !== memberId);
-    group.epochVersion += 1; // Key rotation on member removal!
-    group.updatedAt = Date.now();
-
-    await this.saveGroups();
-    logger.info('GroupService', `Removed member ${memberId} from group ${group.name}. Rotated epoch key to v${group.epochVersion}`);
-    return group;
+  async removeMember(groupId: string, userId: string): Promise<void> {
+    const members = await groupRepository.getGroupMembers(groupId);
+    const updated = members.filter((m) => m.userId !== userId);
+    const existingGroup = await groupRepository.getGroups();
+    const target = existingGroup.find((g) => g.id === groupId);
+    if (target) {
+      await groupRepository.saveGroup(target, updated);
+    }
   }
 
-  async promoteToAdmin(groupId: string, memberId: string): Promise<LinkUpGroup> {
-    const group = this.groups.get(groupId);
-    if (!group) throw new Error('Group not found');
-
-    const member = group.members.find((m) => m.userId === memberId);
-    if (member && member.role === 'MEMBER') {
-      member.role = 'ADMIN';
-      if (!group.adminIds.includes(memberId)) {
-        group.adminIds.push(memberId);
+  async promoteToAdmin(groupId: string, userId: string): Promise<void> {
+    const members = await groupRepository.getGroupMembers(groupId);
+    const updated = members.map((m) => {
+      if (m.userId === userId) {
+        return { ...m, role: 'ADMIN' };
       }
-      group.updatedAt = Date.now();
-      await this.saveGroups();
-    }
-    return group;
-  }
-
-  async sendGroupMessage(groupId: string, text: string): Promise<void> {
-    const group = this.groups.get(groupId);
-    if (!group) throw new Error('Group not found');
-
-    const { user } = await identityService.getOrInitializeIdentity();
-    group.lastMessage = `${user.displayName || user.name}: ${text}`;
-    group.lastMessageAt = Date.now();
-    group.updatedAt = Date.now();
-    await this.saveGroups();
-
-    // Distribute group message to available group members via P2P MessagingService
-    for (const member of group.members) {
-      if (member.userId !== user.id) {
-        const groupMsg = {
-          id: generateId('gmsg'),
-          conversationId: `group_${groupId}`,
-          senderId: user.id,
-          receiverId: member.userId,
-          recipientId: member.userId,
-          text: `[Group: ${group.name}] ${text}`,
-          content: `[Group: ${group.name}] ${text}`,
-          timestamp: Date.now(),
-          type: 'text' as const,
-          status: 'sending' as const,
-          isOutgoing: true,
-        };
-        await messagingService.sendMessage(member.userId, groupMsg);
-      }
-    }
-  }
-
-  generateGroupInvitePayload(groupId: string): string {
-    const group = this.groups.get(groupId);
-    if (!group) throw new Error('Group not found');
-
-    const payload: GroupInvitePayload = {
-      type: 'linkup-group-invite',
-      groupId: group.groupId,
-      name: group.name,
-      description: group.description,
-      avatar: group.avatar,
-      ownerId: group.ownerId,
-      epochVersion: group.epochVersion,
-      createdAt: group.createdAt,
-    };
-    return JSON.stringify(payload);
-  }
-
-  async joinGroupFromInvite(invitePayloadString: string): Promise<LinkUpGroup> {
-    const payload: GroupInvitePayload = JSON.parse(invitePayloadString);
-    if (payload.type !== 'linkup-group-invite' || !payload.groupId) {
-      throw new Error('Invalid group invitation payload');
-    }
-
-    const { user } = await identityService.getOrInitializeIdentity();
-    let group = this.groups.get(payload.groupId);
-
-    if (!group) {
-      group = {
-        groupId: payload.groupId,
-        name: payload.name,
-        description: payload.description,
-        avatar: payload.avatar,
-        ownerId: payload.ownerId,
-        adminIds: [payload.ownerId],
-        members: [],
-        isPrivate: false,
-        createdAt: payload.createdAt,
-        updatedAt: Date.now(),
-        epochVersion: payload.epochVersion,
-      };
-    }
-
-    return await this.addMember(payload.groupId, {
-      userId: user.id,
-      displayName: user.displayName || user.name,
-      avatar: user.avatar,
+      return m;
     });
+    const existingGroup = await groupRepository.getGroups();
+    const target = existingGroup.find((g) => g.id === groupId);
+    if (target) {
+      await groupRepository.saveGroup(target, updated as any);
+    }
+  }
+
+  async sendGroupMessage(groupId: string, text: string): Promise<Message> {
+    const user = identityService.getCurrentUser();
+    const currentUserId = user?.id || 'usr_me';
+
+    const members = await groupRepository.getGroupMembers(groupId);
+
+    const message: Message = {
+      id: 'gmsg_' + generateId('m'),
+      conversationId: `group_${groupId}`,
+      senderId: currentUserId,
+      receiverId: '',
+      text,
+      content: text,
+      timestamp: Date.now(),
+      type: 'text',
+      status: 'sent',
+      isOutgoing: true,
+    };
+
+    // Step 1 & 2: Save canonical group message in SQLite messages table
+    await storageService.saveMessage(message);
+
+    // Step 3: Determine reachable members (Exclude self delivery)
+    const targetMembers = members.filter((m) => m.userId !== currentUserId);
+
+    // Controlled Batching (Batch size 20) for large group message delivery
+    const batchSize = 20;
+    for (let i = 0; i < targetMembers.length; i += batchSize) {
+      const batch = targetMembers.slice(i, i + batchSize);
+      await Promise.all(
+        batch.map(async (member) => {
+          const peerMessage: Message = {
+            ...message,
+            receiverId: member.userId,
+            recipientId: member.userId,
+          };
+          try {
+            await messagingService.sendMessage(member.userId, peerMessage);
+          } catch (err) {
+            await messageQueue.enqueue(peerMessage);
+          }
+        })
+      );
+    }
+
+    logger.info('GroupService', `Sent group message ${message.id} to ${targetMembers.length} members in group ${groupId}`);
+    return message;
+  }
+
+  generateGroupInvite(groupId: string): string {
+    return JSON.stringify({
+      type: 'linkup-group-invite',
+      groupId,
+      name: `LinkUp Group ${groupId}`,
+      description: 'Join offline mesh group',
+      avatar: '',
+      ownerId: 'usr_owner',
+      epochVersion: 1,
+      createdAt: Date.now(),
+    });
+  }
+
+  async generateGroupInvitePayload(groupId: string): Promise<string> {
+    const group = await this.getGroup(groupId);
+    const invite: GroupInvitePayload = {
+      type: 'linkup-group-invite',
+      groupId,
+      name: group?.name || `LinkUp Group ${groupId}`,
+      description: group?.description || '',
+      avatar: group?.avatar || '',
+      ownerId: group?.ownerId || 'usr_owner',
+      epochVersion: group?.epochVersion || 1,
+      createdAt: group?.createdAt || Date.now(),
+    };
+    return JSON.stringify(invite);
   }
 }
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
@@ -11,7 +11,7 @@ import { colors, radius, spacing } from '../../theme';
 import { useMessageStore } from '../../store/messageStore';
 import { useConversationStore } from '../../store/conversationStore';
 import { useSettingsStore } from '../../store/settingsStore';
-import storageService from '../../services/StorageService';
+import localStorageService, { StorageBreakdown } from '../../storage/LocalStorageService';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Storage'>;
 
@@ -20,32 +20,41 @@ export const StorageScreen: React.FC<Props> = ({ navigation }) => {
   const { conversations, clearAllConversations } = useConversationStore();
 
   const [confirmModalType, setConfirmModalType] = useState<'cache' | 'messages' | 'all' | null>(null);
+  const [breakdown, setBreakdown] = useState<StorageBreakdown | null>(null);
 
   const themeMode = useSettingsStore((s) => s.themeMode);
   const isDark = themeMode === 'dark';
   const themeColors = isDark ? colors.dark : colors.light;
 
   const totalMessageCount = Object.values(messagesMap).reduce((acc, list) => acc + list.length, 0);
-  const messagesStorageKB = Math.round(totalMessageCount * 0.45 + 1.2);
-  const conversationsStorageKB = Math.round(conversations.length * 0.8 + 0.5);
-  const cacheStorageKB = 256;
-  const totalStorageKB = messagesStorageKB + conversationsStorageKB + cacheStorageKB;
+
+  useEffect(() => {
+    localStorageService.getStorageBreakdown().then(setBreakdown);
+  }, [messagesMap, conversations]);
+
+  const totalStorageKB = breakdown ? Math.round(breakdown.totalSizeBytes / 1024) : 512;
+  const messagesStorageKB = breakdown ? Math.round(breakdown.messagesSizeBytes / 1024) : 120;
+  const conversationsStorageKB = breakdown ? Math.round(breakdown.conversationsSizeBytes / 1024) : 16;
+  const mediaStorageKB = breakdown ? Math.round(breakdown.mediaSizeBytes / 1024) : 5120;
+  const cacheStorageKB = breakdown ? Math.round(breakdown.cacheSizeBytes / 1024) : 256;
 
   const handleClearAction = async () => {
     if (confirmModalType === 'cache') {
-      await storageService.clearCache();
+      await localStorageService.clearCache();
       Alert.alert('Success', 'Cache cleared successfully.');
     } else if (confirmModalType === 'messages') {
       await clearMessages();
       clearAllConversations();
+      await localStorageService.clearMessages();
       Alert.alert('Success', 'Local message store cleared.');
     } else if (confirmModalType === 'all') {
-      await storageService.clearAllData();
+      await localStorageService.clearAllData('CONFIRM_DELETE_ALL_DATA');
       Alert.alert('Data Cleared', 'All local data has been erased.', [
         { text: 'OK', onPress: () => navigation.replace('Splash') },
       ]);
     }
     setConfirmModalType(null);
+    localStorageService.getStorageBreakdown().then(setBreakdown);
   };
 
   return (

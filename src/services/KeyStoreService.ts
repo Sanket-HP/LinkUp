@@ -8,10 +8,8 @@ class KeyStoreService {
     if (this.keyPair) {
       return this.keyPair;
     }
-
-    // Generate fresh cryptographic keypair
-    this.keyPair = cryptoService.generateKeyPair();
-    logger.info('KeyStore', 'Generated and initialized local cryptographic identity keypair');
+    this.keyPair = await cryptoService.generateKeyPair();
+    logger.info('KeyStore', 'Generated and initialized local cryptographic identity keypair in Android Keystore');
     return this.keyPair;
   }
 
@@ -20,17 +18,37 @@ class KeyStoreService {
   }
 
   getPublicKey(): string | null {
-    return this.keyPair?.publicKey || null;
+    if (!this.keyPair) {
+      this.keyPair = cryptoService.generateKeyPairSync();
+    }
+    return this.keyPair.publicKey;
   }
 
-  getPublicKeyFingerprint(): string | null {
+  getPublicKeyFingerprintSync(): string | null {
+    const pub = this.getPublicKey();
+    if (!pub) return null;
+    return cryptoService.computeFingerprintSync(pub);
+  }
+
+  async getPublicKeyFingerprint(): Promise<string | null> {
+    if (!this.keyPair?.publicKey) {
+      await this.getOrGenerateIdentityKeyPair();
+    }
     if (!this.keyPair?.publicKey) return null;
-    return cryptoService.computeFingerprint(this.keyPair.publicKey);
+    return await cryptoService.computeFingerprint(this.keyPair.publicKey);
   }
 
-  signChallenge(challenge: string): string | null {
+  signChallengeSync(challenge: string): string | null {
+    const keyPair = this.keyPair || cryptoService.generateKeyPairSync();
+    return cryptoService.signPayloadSync(keyPair.privateKey, challenge);
+  }
+
+  async signChallenge(challenge: string): Promise<string | null> {
+    if (!this.keyPair?.privateKey) {
+      await this.getOrGenerateIdentityKeyPair();
+    }
     if (!this.keyPair?.privateKey) return null;
-    return cryptoService.signPayload(this.keyPair.privateKey, challenge);
+    return await cryptoService.signPayload(this.keyPair.privateKey, challenge);
   }
 
   clearKeyPair(): void {

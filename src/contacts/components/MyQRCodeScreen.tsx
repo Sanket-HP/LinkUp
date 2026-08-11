@@ -20,6 +20,7 @@ import { Icon } from '../../components/common/Icon';
 import qrService from '../services/QRService';
 import identityService from '../../services/IdentityService';
 import cryptoService from '../../services/CryptoService';
+import keyStoreService from '../../services/KeyStoreService';
 import { colors, radius, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
 import { triggerHaptic } from '../../utils/haptics';
@@ -57,8 +58,8 @@ export const MyQRCodeScreen: React.FC<MyQRCodeScreenProps> = ({ onClose }) => {
     setLinkupId(user.username || `@${user.id.slice(-6)}`);
 
     const pubKey = identity.publicKey || `lk_pub_${identity.id}`;
-    const fp = cryptoService.computeFingerprint(pubKey);
-    setFingerprint(fp);
+    const fingerprint = keyStoreService.getPublicKeyFingerprintSync() || 'UNVERIFIED';
+    setFingerprint(fingerprint);
 
     const payload = await qrService.generateQRPayload();
     setQrCodeData(payload);

@@ -62,6 +62,7 @@ export interface NearbyPeer {
   signalStrength: SignalStrength;
   rssi: number;
   lastSeen: number;
+  publicKey?: string;
 }
 
 export interface Message {
@@ -141,3 +142,104 @@ export interface AppSettings {
   soundEnabled: boolean;
   vibrationEnabled: boolean;
 }
+
+export interface Contact {
+  id: string;
+  userId: string;
+  deviceId: string;
+  displayName: string;
+  username: string;
+  avatarPath?: string;
+  status: string;
+  blocked: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  description?: string;
+  avatarPath?: string;
+  creatorId: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface GroupMember {
+  groupId: string;
+  userId: string;
+  role: 'OWNER' | 'ADMIN' | 'MEMBER';
+  joinedAt: number;
+}
+
+export interface OfflineQueueItem {
+  id: string;
+  messageId: string;
+  conversationId?: string;
+  payload: string;
+  attempts: number;
+  status: DeliveryStatus;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface TransferRecord {
+  id: string;
+  messageId?: string;
+  peerId: string;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  bytesTransferred: number;
+  sha256?: string;
+  localPath?: string;
+  direction: 'incoming' | 'outgoing';
+  status: 'queued' | 'sending' | 'receiving' | 'completed' | 'failed' | 'cancelled';
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CallHistory {
+  id: string;
+  peerId: string;
+  type: 'audio' | 'video';
+  direction: 'incoming' | 'outgoing';
+  startTime: number;
+  endTime?: number;
+  duration: number;
+  status: 'completed' | 'missed' | 'declined' | 'cancelled' | 'failed' | 'busy';
+  createdAt: number;
+}
+
+export interface BlockedContact {
+  id: string;
+  userId: string;
+  reason?: string;
+  createdAt: number;
+}
+
+export interface TrustRecord {
+  id: string;
+  peerId: string;
+  fingerprint: string;
+  trustLevel: 'VERIFIED' | 'TRUSTED' | 'UNVERIFIED' | 'BLOCKED';
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface StorageStats {
+  databaseSizeBytes: number;
+  messagesSizeBytes: number;
+  conversationsSizeBytes: number;
+  mediaSizeBytes: number;
+  imagesSizeBytes: number;
+  videosSizeBytes: number;
+  audioSizeBytes: number;
+  documentsSizeBytes: number;
+  transfersSizeBytes: number;
+  cacheSizeBytes: number;
+  totalSizeBytes: number;
+  availableDeviceBytes: number;
+}
+

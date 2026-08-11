@@ -1,12 +1,15 @@
-import React from 'react';
-import { View, Modal, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useRef } from 'react';
+import { View, Modal, TouchableOpacity, StyleSheet, Animated, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '../../components/common/AppText';
-import { AppAvatar } from '../../components/common/AppAvatar';
 import { Icon } from '../../components/common/Icon';
+import { CallAvatar } from './CallAvatar';
 import { useCallStore } from '../store/callStore';
 import callService from '../services/CallService';
-import { colors, radius, spacing } from '../../theme';
+import { radius, spacing } from '../../theme';
 import { formatDuration } from '../../utils/formatters';
+import { triggerHaptic } from '../../utils/haptics';
+import { scalePress, scaleRelease } from '../../utils/animations';
 
 interface CallScreenProps {
   peerName: string;
@@ -14,27 +17,37 @@ interface CallScreenProps {
 }
 
 export const CallScreen: React.FC<CallScreenProps> = ({ peerName, peerAvatar }) => {
+  const insets = useSafeAreaInsets();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const activeCall = useCallStore((s) => s.activeCall);
+
+  const muteScale = useRef(new Animated.Value(1)).current;
+  const speakerScale = useRef(new Animated.Value(1)).current;
+  const endScale = useRef(new Animated.Value(1)).current;
 
   if (!activeCall || activeCall.state === 'idle') return null;
 
   const isConnected = activeCall.state === 'connected';
+  const isCalling = activeCall.state === 'calling';
+  const isConnecting = activeCall.state === 'connecting';
   const durationText = isConnected ? formatDuration(activeCall.durationSeconds) : '';
 
   const getStatusSubtitle = () => {
     switch (activeCall.state) {
       case 'calling':
-        return 'Calling...';
+        return 'Calling nearby peer...';
       case 'ringing':
         return 'Ringing...';
       case 'connecting':
-        return 'Connecting audio...';
+        return 'Establishing nearby P2P connection...';
       case 'connected':
-        return durationText;
+        return durationText || 'Connected';
       case 'declined':
         return 'Call Declined';
       case 'busy':
         return 'User is Busy';
+      case 'timeout':
+        return 'No Answer (Call Timed Out)';
       case 'ended':
         return 'Call Ended';
       default:
@@ -42,56 +55,115 @@ export const CallScreen: React.FC<CallScreenProps> = ({ peerName, peerAvatar }) 
     }
   };
 
+  const topPadding = Math.max(insets.top, spacing.lg);
+  const bottomPadding = Math.max(insets.bottom, spacing.xl);
+
+  const avatarSize = screenHeight < 680 ? 90 : screenWidth >= 600 ? 140 : 110;
+  const isPulsing = isCalling || isConnecting || activeCall.state === 'ringing';
+
   return (
-    <Modal visible transparent animationType="slide">
-      <View style={styles.container}>
+    <Modal visible transparent animationType="slide" statusBarTranslucent>
+      <View style={[styles.container, { paddingTop: topPadding, paddingBottom: bottomPadding }]}>
+        {/* Top Status Header */}
         <View style={styles.topBar}>
           <View style={styles.securityBadge}>
+            <Icon name="shield" size={14} color="#10B981" style={{ marginRight: 6 }} />
             <AppText variant="xs" weight="bold" style={{ color: '#10B981' }}>
-              🔒 End-to-End Encrypted Voice P2P
+              P2P Direct Audio Call
             </AppText>
           </View>
         </View>
 
-        {/* Peer Info */}
+        {/* Center Peer Profile Box */}
         <View style={styles.centerProfileBox}>
-          <AppAvatar name={peerName} uri={peerAvatar} size={110} />
-          <AppText variant="xl" weight="bold" style={{ color: '#FFFFFF', marginTop: spacing.md }}>
+          <CallAvatar name={peerName} uri={peerAvatar} size={avatarSize} pulsing={isPulsing} />
+
+          <AppText
+            variant={screenWidth < 360 ? 'lg' : 'xxl'}
+            weight="bold"
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            style={styles.peerNameText}
+          >
             {peerName}
           </AppText>
-          <AppText variant="sm" style={{ color: 'rgba(255,255,255,0.75)', marginTop: spacing.xs }}>
+
+          <AppText variant="sm" style={styles.statusSubtitleText}>
             {getStatusSubtitle()}
           </AppText>
         </View>
 
-        {/* Controls */}
+        {/* Call Controls */}
         <View style={styles.controlsRow}>
-          <TouchableOpacity
-            onPress={() => callService.toggleMute()}
-            style={[styles.actionBtn, activeCall.muted && styles.activeActionBtn]}
-          >
-            <Icon name="mic" size={24} color="#FFFFFF" />
-            <AppText variant="xs" style={{ color: '#FFFFFF', marginTop: 4 }}>
-              {activeCall.muted ? 'Muted' : 'Mute'}
-            </AppText>
-          </TouchableOpacity>
+          {/* Mute Control */}
+          <Animated.View style={{ transform: [{ scale: muteScale }] }}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPressIn={() => scalePress(muteScale)}
+              onPressOut={() => scaleRelease(muteScale)}
+              onPress={() => {
+                triggerHaptic('light');
+                callService.toggleMute();
+              }}
+              disabled={!isConnected}
+              accessibilityRole="button"
+              accessibilityLabel={activeCall.muted ? 'Unmute microphone' : 'Mute microphone'}
+              style={[
+                styles.actionBtn,
+                activeCall.muted && styles.activeActionBtn,
+                !isConnected && styles.disabledBtn,
+              ]}
+            >
+              <Icon name="mic" size={24} color="#FFFFFF" />
+              <AppText variant="xs" style={styles.controlLabel}>
+                {activeCall.muted ? 'Muted' : 'Mute'}
+              </AppText>
+            </TouchableOpacity>
+          </Animated.View>
 
-          <TouchableOpacity
-            onPress={() => callService.endCall()}
-            style={styles.endCallBtn}
-          >
-            <Icon name="close" size={28} color="#FFFFFF" />
-          </TouchableOpacity>
+          {/* End Call Button */}
+          <Animated.View style={{ transform: [{ scale: endScale }] }}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPressIn={() => scalePress(endScale)}
+              onPressOut={() => scaleRelease(endScale)}
+              onPress={() => {
+                triggerHaptic('medium');
+                callService.endCall();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="End call"
+              style={styles.endCallBtn}
+            >
+              <Icon name="close" size={32} color="#FFFFFF" />
+            </TouchableOpacity>
+          </Animated.View>
 
-          <TouchableOpacity
-            onPress={() => callService.toggleSpeaker()}
-            style={[styles.actionBtn, activeCall.speakerEnabled && styles.activeActionBtn]}
-          >
-            <Icon name="volume-2" size={24} color="#FFFFFF" />
-            <AppText variant="xs" style={{ color: '#FFFFFF', marginTop: 4 }}>
-              Speaker
-            </AppText>
-          </TouchableOpacity>
+          {/* Speaker Control */}
+          <Animated.View style={{ transform: [{ scale: speakerScale }] }}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPressIn={() => scalePress(speakerScale)}
+              onPressOut={() => scaleRelease(speakerScale)}
+              onPress={() => {
+                triggerHaptic('light');
+                callService.toggleSpeaker();
+              }}
+              disabled={!isConnected}
+              accessibilityRole="button"
+              accessibilityLabel={activeCall.speakerEnabled ? 'Turn speaker off' : 'Turn speaker on'}
+              style={[
+                styles.actionBtn,
+                activeCall.speakerEnabled && styles.activeActionBtn,
+                !isConnected && styles.disabledBtn,
+              ]}
+            >
+              <Icon name="volume-2" size={24} color="#FFFFFF" />
+              <AppText variant="xs" style={styles.controlLabel}>
+                Speaker
+              </AppText>
+            </TouchableOpacity>
+          </Animated.View>
         </View>
       </View>
     </Modal>
@@ -101,29 +173,44 @@ export const CallScreen: React.FC<CallScreenProps> = ({ peerName, peerAvatar }) 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#090D16',
     justifyContent: 'space-between',
-    paddingVertical: spacing.xxl,
     paddingHorizontal: spacing.lg,
   },
   topBar: {
     alignItems: 'center',
-    marginTop: spacing.xl,
+    marginTop: spacing.md,
   },
   securityBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    borderRadius: radius.md,
+    borderRadius: radius.full,
   },
   centerProfileBox: {
     alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  peerNameText: {
+    color: '#FFFFFF',
+    marginTop: spacing.md,
+    textAlign: 'center',
+  },
+  statusSubtitleText: {
+    color: 'rgba(255, 255, 255, 0.75)',
+    marginTop: spacing.xs,
+    textAlign: 'center',
   },
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    marginBottom: spacing.xl,
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
   },
   actionBtn: {
     alignItems: 'center',
@@ -136,6 +223,9 @@ const styles = StyleSheet.create({
   activeActionBtn: {
     backgroundColor: '#3B82F6',
   },
+  disabledBtn: {
+    opacity: 0.4,
+  },
   endCallBtn: {
     width: 76,
     height: 76,
@@ -143,5 +233,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#EF4444',
     alignItems: 'center',
     justifyContent: 'center',
+    elevation: 4,
+  },
+  controlLabel: {
+    color: '#FFFFFF',
+    marginTop: 4,
+    fontSize: 11,
   },
 });

@@ -130,9 +130,13 @@ export const ConversationsScreen: React.FC<Props> = ({ navigation }) => {
           keyExtractor={(item) => item.id}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={5}
+          removeClippedSubviews={true}
           renderItem={({ item }) => (
             <TouchableOpacity
-              activeOpacity={0.7}
+              activeOpacity={0.75}
               onPress={() => handleOpenChat(item)}
               onLongPress={() => handleLongPress(item)}
               accessibilityLabel={`Conversation with ${item.peerName}`}
@@ -151,15 +155,15 @@ export const ConversationsScreen: React.FC<Props> = ({ navigation }) => {
 
               <View style={styles.itemInfo}>
                 <View style={styles.nameTimeRow}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, flexShrink: 1, marginRight: 8 }}>
                     {item.isPinned && (
                       <Icon name="pin" size={14} color={themeColors.primary} style={{ marginRight: 4 }} />
                     )}
-                    <AppText variant="sm" weight="bold" numberOfLines={1}>
+                    <AppText variant="sm" weight="bold" numberOfLines={1} ellipsizeMode="tail" style={{ flexShrink: 1 }}>
                       {item.peerName}
                     </AppText>
                   </View>
-                  <AppText variant="xs" colorKey="textMuted">
+                  <AppText variant="xs" colorKey="textMuted" style={{ flexShrink: 0 }}>
                     {formatTimestamp(item.lastMessageTime || item.lastMessageAt || Date.now())}
                   </AppText>
                 </View>
@@ -170,7 +174,8 @@ export const ConversationsScreen: React.FC<Props> = ({ navigation }) => {
                     colorKey={item.unreadCount > 0 ? 'text' : 'textMuted'}
                     weight={item.unreadCount > 0 ? 'semiBold' : 'regular'}
                     numberOfLines={1}
-                    style={{ flex: 1 }}
+                    ellipsizeMode="tail"
+                    style={{ flex: 1, flexShrink: 1, marginRight: 6 }}
                   >
                     {item.lastMessage}
                   </AppText>
@@ -252,5 +257,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 4,
     marginLeft: spacing.xs,
+    flexShrink: 0,
   },
 });

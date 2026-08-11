@@ -1,15 +1,17 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
   ViewStyle,
   View,
+  Animated,
 } from 'react-native';
 import { AppText } from './AppText';
 import { colors, radius, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
 import { triggerHaptic } from '../../utils/haptics';
+import { scalePress, scaleRelease } from '../../utils/animations';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -25,6 +27,7 @@ interface AppButtonProps {
   rightIcon?: React.ReactNode;
   fullWidth?: boolean;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
   style?: ViewStyle;
 }
 
@@ -39,11 +42,24 @@ export const AppButton: React.FC<AppButtonProps> = ({
   rightIcon,
   fullWidth = false,
   accessibilityLabel,
+  accessibilityHint,
   style,
 }) => {
   const themeMode = useSettingsStore((s) => s.themeMode);
   const isDark = themeMode === 'dark';
   const themeColors = isDark ? colors.dark : colors.light;
+
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    if (disabled || loading) return;
+    scalePress(scaleAnim, 0.97).start();
+  };
+
+  const handlePressOut = () => {
+    if (disabled || loading) return;
+    scaleRelease(scaleAnim).start();
+  };
 
   const handlePress = () => {
     if (disabled || loading) return;
@@ -57,6 +73,7 @@ export const AppButton: React.FC<AppButtonProps> = ({
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: radius.md,
+      minHeight: size === 'sm' ? 36 : size === 'lg' ? 52 : 44,
     };
 
     if (fullWidth) {
@@ -69,12 +86,12 @@ export const AppButton: React.FC<AppButtonProps> = ({
         base.paddingHorizontal = spacing.md;
         break;
       case 'lg':
-        base.paddingVertical = spacing.lg;
+        base.paddingVertical = spacing.md;
         base.paddingHorizontal = spacing.xl;
         break;
       case 'md':
       default:
-        base.paddingVertical = spacing.md;
+        base.paddingVertical = spacing.sm;
         base.paddingHorizontal = spacing.lg;
         break;
     }
@@ -134,27 +151,38 @@ export const AppButton: React.FC<AppButtonProps> = ({
   };
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.75}
-      onPress={handlePress}
-      disabled={disabled || loading}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel || title}
-      accessibilityState={{ disabled: disabled || loading }}
-      style={[getContainerStyle(), style]}
-    >
-      {loading ? (
-        <ActivityIndicator size="small" color={getTextColor()} />
-      ) : (
-        <View style={styles.contentRow}>
-          {leftIcon && <View style={styles.iconMarginRight}>{leftIcon}</View>}
-          <AppText variant={getTextVariant()} weight="semiBold" color={getTextColor()}>
-            {title}
-          </AppText>
-          {rightIcon && <View style={styles.iconMarginLeft}>{rightIcon}</View>}
-        </View>
-      )}
-    </TouchableOpacity>
+    <Animated.View style={[{ transform: [{ scale: scaleAnim }] }, fullWidth && { width: '100%' }]}>
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        onPress={handlePress}
+        disabled={disabled || loading}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel || title}
+        accessibilityHint={accessibilityHint}
+        accessibilityState={{ disabled: disabled || loading }}
+        style={[getContainerStyle(), style]}
+      >
+        {loading ? (
+          <ActivityIndicator size="small" color={getTextColor()} />
+        ) : (
+          <View style={styles.contentRow}>
+            {leftIcon && <View style={styles.iconMarginRight}>{leftIcon}</View>}
+            <AppText
+              variant={getTextVariant()}
+              weight="semiBold"
+              color={getTextColor()}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {title}
+            </AppText>
+            {rightIcon && <View style={styles.iconMarginLeft}>{rightIcon}</View>}
+          </View>
+        )}
+      </TouchableOpacity>
+    </Animated.View>
   );
 };
 
@@ -163,6 +191,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 1,
   },
   iconMarginRight: {
     marginRight: spacing.xs,

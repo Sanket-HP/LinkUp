@@ -43,7 +43,7 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
   const isDark = themeMode === 'dark';
   const themeColors = isDark ? colors.dark : colors.light;
 
-  const group = groups.find((g) => g.groupId === groupId) || groupService.getGroup(groupId);
+  const group = groups.find((g) => g.groupId === groupId);
 
   if (!group) {
     return (
@@ -57,9 +57,9 @@ export const GroupProfileScreen: React.FC<Props> = ({ route, navigation }) => {
   const myMemberEntry = group.members.find((m) => m.userId === user?.id);
   const isOwnerOrAdmin = myMemberEntry?.role === 'OWNER' || myMemberEntry?.role === 'ADMIN';
 
-  const handleShowInviteQR = () => {
+  const handleShowInviteQR = async () => {
     triggerHaptic('medium');
-    const payload = groupService.generateGroupInvitePayload(group.groupId);
+    const payload = await groupService.generateGroupInvitePayload(group.groupId);
     setQrInviteData(payload);
     setShowQRInvite(true);
   };

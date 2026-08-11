@@ -8,8 +8,7 @@ import {
 } from '../transports/protocol';
 import { Message } from '../models/types';
 import storageService from './StorageService';
-import secureMessagingService from './SecureMessagingService';
-import { realNearbyTransport } from '../transports/RealNearbyTransport';
+import messagingService from './MessagingService';
 import identityService from './IdentityService';
 import { generateId } from '../utils/idGenerator';
 import { logger } from '../utils/logger';
@@ -35,22 +34,20 @@ class SyncService {
       };
 
       const packet = createPacket('SYNC_REQUEST', generateId('pkt'), user.id, peerId, payload);
-      logger.info('Sync', `Sending SYNC_REQUEST to ${peerId} for ${conversationId} (LastSeq: ${highestSeq})`);
+      logger.info('Sync', `Sending encrypted SYNC_REQUEST to ${peerId} for ${conversationId} (LastSeq: ${highestSeq})`);
 
-      if (secureMessagingService.isSessionSecured(peerId)) {
-        await realNearbyTransport.sendMessage(peerId, {
-          id: packet.id,
-          conversationId,
-          senderId: user.id,
-          recipientId: peerId,
-          text: JSON.stringify(packet),
-          content: JSON.stringify(packet),
-          timestamp: Date.now(),
-          type: 'system',
-          status: 'sending',
-          isOutgoing: true,
-        });
-      }
+      await messagingService.sendMessage(peerId, {
+        id: packet.id,
+        conversationId,
+        senderId: user.id,
+        recipientId: peerId,
+        text: JSON.stringify(packet),
+        content: JSON.stringify(packet),
+        timestamp: Date.now(),
+        type: 'system',
+        status: 'sending',
+        isOutgoing: true,
+      });
     } catch (err) {
       logger.error('Sync', 'Error initiating sync:', err);
     } finally {
@@ -67,22 +64,20 @@ class SyncService {
       };
 
       const packet = createPacket('READ_RECEIPT', generateId('pkt'), user.id, peerId, payload);
-      logger.info('Sync', `Broadcasting READ_RECEIPT to ${peerId} for conversation ${conversationId}`);
+      logger.info('Sync', `Broadcasting encrypted READ_RECEIPT to ${peerId} for conversation ${conversationId}`);
 
-      if (secureMessagingService.isSessionSecured(peerId)) {
-        await realNearbyTransport.sendMessage(peerId, {
-          id: packet.id,
-          conversationId,
-          senderId: user.id,
-          recipientId: peerId,
-          text: JSON.stringify(packet),
-          content: JSON.stringify(packet),
-          timestamp: Date.now(),
-          type: 'system',
-          status: 'sending',
-          isOutgoing: true,
-        });
-      }
+      await messagingService.sendMessage(peerId, {
+        id: packet.id,
+        conversationId,
+        senderId: user.id,
+        recipientId: peerId,
+        text: JSON.stringify(packet),
+        content: JSON.stringify(packet),
+        timestamp: Date.now(),
+        type: 'system',
+        status: 'sending',
+        isOutgoing: true,
+      });
     } catch (err) {
       logger.error('Sync', 'Error sending read receipt:', err);
     }
@@ -108,22 +103,20 @@ class SyncService {
       };
 
       const packet = createPacket('MESSAGE_BATCH', generateId('pkt'), user.id, senderId, batchPayload);
-      logger.info('Sync', `Replying with MESSAGE_BATCH (${missing.length} messages) to ${senderId}`);
+      logger.info('Sync', `Replying with encrypted MESSAGE_BATCH (${missing.length} messages) to ${senderId}`);
 
-      if (secureMessagingService.isSessionSecured(senderId)) {
-        await realNearbyTransport.sendMessage(senderId, {
-          id: packet.id,
-          conversationId: payload.conversationId,
-          senderId: user.id,
-          recipientId: senderId,
-          text: JSON.stringify(packet),
-          content: JSON.stringify(packet),
-          timestamp: Date.now(),
-          type: 'system',
-          status: 'sending',
-          isOutgoing: true,
-        });
-      }
+      await messagingService.sendMessage(senderId, {
+        id: packet.id,
+        conversationId: payload.conversationId,
+        senderId: user.id,
+        recipientId: senderId,
+        text: JSON.stringify(packet),
+        content: JSON.stringify(packet),
+        timestamp: Date.now(),
+        type: 'system',
+        status: 'sending',
+        isOutgoing: true,
+      });
     } catch (err) {
       logger.error('Sync', 'Error handling sync request:', err);
     }

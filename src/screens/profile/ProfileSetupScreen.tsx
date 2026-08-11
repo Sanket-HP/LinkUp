@@ -6,39 +6,39 @@ import {
   TouchableOpacity,
   Alert,
   Image,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { AppText } from '../../components/common/AppText';
 import { AppInput } from '../../components/common/AppInput';
 import { AppButton } from '../../components/common/AppButton';
 import { AppAvatar } from '../../components/common/AppAvatar';
+import { AvatarSelectorModal } from '../../components/common/AvatarSelectorModal';
 import { Icon } from '../../components/common/Icon';
 import { colors, radius, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
 import { useUserStore } from '../../store/userStore';
 import { useAppStore } from '../../store/appStore';
 import { BRAND_ASSETS } from '../../constants/assets';
+import { triggerHaptic } from '../../utils/haptics';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProfileSetup'>;
 
-const AVATAR_PRESETS = [
-  'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-  'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=200&q=80',
-  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80',
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
-];
-
 export const ProfileSetupScreen: React.FC<Props> = ({ navigation }) => {
+  const insets = useSafeAreaInsets();
   const { user, setProfile, loadIdentity } = useUserStore();
   const setSetupCompleted = useAppStore((s) => s.setSetupCompleted);
 
-  const [name, setName] = useState('Sanket');
-  const [username, setUsername] = useState('@sanket');
-  const [bio, setBio] = useState('Building the future.');
-  const [avatar, setAvatar] = useState(AVATAR_PRESETS[0]);
+  const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
+  const [bio, setBio] = useState('');
+  const [avatar, setAvatar] = useState('');
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; username?: string }>({});
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 
   const themeMode = useSettingsStore((s) => s.themeMode);
   const isDark = themeMode === 'dark';
@@ -68,6 +68,7 @@ export const ProfileSetupScreen: React.FC<Props> = ({ navigation }) => {
     }
 
     if (Object.keys(newErrors).length > 0) {
+      triggerHaptic('medium');
       setErrors(newErrors);
       return;
     }
@@ -84,102 +85,119 @@ export const ProfileSetupScreen: React.FC<Props> = ({ navigation }) => {
     }
   };
 
+  const topPadding = Math.max(insets.top, spacing.md);
+  const bottomPadding = Math.max(insets.bottom, spacing.md);
+
   return (
-    <ScrollView
+    <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: themeColors.background }]}
-      contentContainerStyle={styles.contentContainer}
-      keyboardShouldPersistTaps="handled"
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={styles.brandHeader}>
-        <Image source={BRAND_ASSETS.smallAppMark} style={styles.brandLogo} resizeMode="contain" />
-        <AppText variant="sm" weight="bold" colorKey="primary" style={{ marginLeft: spacing.xs }}>
-          LinkUp Identity
+      <ScrollView
+        contentContainerStyle={[styles.contentContainer, { paddingTop: topPadding, paddingBottom: bottomPadding }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.brandHeader}>
+          <Image source={BRAND_ASSETS.smallAppMark} style={styles.brandLogo} resizeMode="contain" />
+          <AppText variant="sm" weight="bold" colorKey="primary" style={{ marginLeft: spacing.xs }}>
+            LinkUp Identity
+          </AppText>
+        </View>
+
+        <AppText variant="xxl" weight="bold" style={styles.title}>
+          Create Profile
         </AppText>
-      </View>
+        <AppText variant="sm" colorKey="textSecondary" style={styles.subtitle}>
+          Your public LinkUp identity can be discovered by nearby peers. Private keys and private messages are never broadcast.
+        </AppText>
 
-      <AppText variant="xxl" weight="bold" style={styles.title}>
-        Create Profile
-      </AppText>
-      <AppText variant="sm" colorKey="textSecondary" style={styles.subtitle}>
-        Your identity will be broadcasted to nearby LinkUp peers.
-      </AppText>
-
-      {/* Avatar Picker Section */}
-      <View style={styles.avatarSection}>
-        <AppAvatar name={name || 'User'} uri={avatar} size={90} />
-        <View style={styles.presetRow}>
-          {AVATAR_PRESETS.map((presetUri, index) => (
-            <TouchableOpacity
-              key={index}
-              onPress={() => setAvatar(presetUri)}
-              style={[
-                styles.presetItem,
-                avatar === presetUri && { borderColor: themeColors.primary, borderWidth: 2 },
-              ]}
-            >
-              <AppAvatar name="P" uri={presetUri} size={38} />
-            </TouchableOpacity>
-          ))}
+        {/* Avatar Picker Section */}
+        <View style={styles.avatarSection}>
+          <TouchableOpacity
+            onPress={() => {
+              triggerHaptic('light');
+              setShowAvatarPicker(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Select profile avatar"
+          >
+            <AppAvatar name={name || 'User'} uri={avatar} size={90} />
+            <View style={[styles.avatarBadge, { backgroundColor: themeColors.primary }]}>
+              <Icon name="edit" size={14} color="#FFFFFF" />
+            </View>
+          </TouchableOpacity>
         </View>
-      </View>
 
-      {/* Auto-generated ID Info */}
-      <View style={[styles.idCard, { backgroundColor: themeColors.surfaceVariant }]}>
-        <Icon name="shield" size={16} color={themeColors.primary} style={styles.idIcon} />
-        <View style={{ flex: 1 }}>
-          <AppText variant="xs" colorKey="textMuted">
-            Local Peer Node Identifier
-          </AppText>
-          <AppText variant="xs" weight="semiBold" colorKey="textSecondary" numberOfLines={1}>
-            {user?.id || 'usr_auto_generated_uuid'}
-          </AppText>
+        {/* Auto-generated ID Info */}
+        <View style={[styles.idCard, { backgroundColor: themeColors.surfaceVariant }]}>
+          <Icon name="shield" size={16} color={themeColors.primary} style={styles.idIcon} />
+          <View style={{ flex: 1 }}>
+            <AppText variant="xs" colorKey="textMuted">
+              Local Peer Node Identifier
+            </AppText>
+            <AppText variant="xs" weight="semiBold" colorKey="textSecondary" numberOfLines={1}>
+              {user?.id || 'usr_auto_generated_uuid'}
+            </AppText>
+          </View>
         </View>
-      </View>
 
-      {/* Fields */}
-      <AppInput
-        label="Display Name"
-        placeholder="e.g. Sanket"
-        value={name}
-        onChangeText={(val) => {
-          setName(val);
-          if (errors.name) setErrors({ ...errors, name: undefined });
+        {/* Fields */}
+        <AppInput
+          label="Display Name"
+          placeholder="e.g. Sanket"
+          value={name}
+          onChangeText={(val) => {
+            setName(val);
+            if (errors.name) setErrors({ ...errors, name: undefined });
+          }}
+          error={errors.name}
+          leftIcon={<Icon name="user" size={16} color={themeColors.textMuted} />}
+        />
+
+        <AppInput
+          label="Username"
+          placeholder="e.g. @sanket"
+          value={username}
+          onChangeText={(val) => {
+            setUsername(val);
+            if (errors.username) setErrors({ ...errors, username: undefined });
+          }}
+          error={errors.username}
+          leftIcon={<Icon name="nearby" size={16} color={themeColors.textMuted} />}
+        />
+
+        <AppInput
+          label="Short Bio"
+          placeholder="Building the future."
+          value={bio}
+          onChangeText={setBio}
+          multiline
+          numberOfLines={3}
+          leftIcon={<Icon name="edit" size={16} color={themeColors.textMuted} />}
+        />
+
+        <AppButton
+          title="Continue"
+          onPress={handleContinue}
+          loading={loading}
+          size="lg"
+          fullWidth
+          style={styles.continueBtn}
+        />
+      </ScrollView>
+
+      {/* Avatar Picker Modal */}
+      <AvatarSelectorModal
+        visible={showAvatarPicker}
+        onClose={() => setShowAvatarPicker(false)}
+        selectedAvatarId={avatar}
+        onSelectAvatar={(selectedId) => {
+          setAvatar(selectedId);
+          setShowAvatarPicker(false);
         }}
-        error={errors.name}
-        leftIcon={<Icon name="user" size={16} color={themeColors.textMuted} />}
       />
-
-      <AppInput
-        label="Username"
-        placeholder="e.g. @sanket"
-        value={username}
-        onChangeText={(val) => {
-          setUsername(val);
-          if (errors.username) setErrors({ ...errors, username: undefined });
-        }}
-        error={errors.username}
-        leftIcon={<Icon name="nearby" size={16} color={themeColors.textMuted} />}
-      />
-
-      <AppInput
-        label="Short Bio"
-        placeholder="Building the future."
-        value={bio}
-        onChangeText={setBio}
-        multiline
-        numberOfLines={3}
-        leftIcon={<Icon name="edit" size={16} color={themeColors.textMuted} />}
-      />
-
-      <AppButton
-        title="Continue"
-        onPress={handleContinue}
-        loading={loading}
-        size="lg"
-        fullWidth
-        style={styles.continueBtn}
-      />
-    </ScrollView>
+    </KeyboardAvoidingView>
   );
 };
 
@@ -188,8 +206,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   contentContainer: {
-    padding: spacing.xl,
-    paddingTop: spacing.xl,
+    paddingHorizontal: spacing.xl,
   },
   brandHeader: {
     flexDirection: 'row',
@@ -205,21 +222,23 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xxs,
   },
   subtitle: {
-    marginBottom: spacing.xl,
+    marginBottom: spacing.lg,
   },
   avatarSection: {
     alignItems: 'center',
-    marginBottom: spacing.xl,
+    marginBottom: spacing.lg,
   },
-  presetRow: {
-    flexDirection: 'row',
+  avatarBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
-    marginTop: spacing.md,
-  },
-  presetItem: {
-    borderRadius: 20,
-    marginHorizontal: spacing.xs,
-    padding: 2,
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
   },
   idCard: {
     flexDirection: 'row',

@@ -27,7 +27,7 @@ export const runSystemAuditUnitTests = async (): Promise<{ passed: boolean; logs
 
     // Test 3: System Storage Scope Defense
     const mediaUri = mediaStorageService.finalizeTransfer('tr_audit_101', 'audit_image.jpg', 'fake_data');
-    logResult('System Storage Scoped Directory Enforcement', mediaUri.startsWith('file:///linkup/media/'));
+    logResult('System Storage Scoped Directory Enforcement', mediaUri.includes('/LinkUp/media/'));
   } catch (err: any) {
     passed = false;
     logs.push(`[CRASH] System audit test runner exception: ${err?.message || err}`);

@@ -313,11 +313,11 @@ export const LinkUpRadarScreen: React.FC<LinkUpRadarScreenProps> = ({ onClose, n
         </AppText>
       </View>
 
-      {/* Device Details Modal */}
-      <Modal visible={selectedPeer !== null} animationType="slide" transparent>
+      {/* Peer Details Modal */}
+      <Modal visible={selectedPeer !== null} transparent animationType="slide" onRequestClose={() => setSelectedPeer(null)}>
         <View style={styles.modalOverlay}>
           {selectedPeer && (
-            <View style={[styles.detailsCard, { backgroundColor: themeColors.surface }]}>
+            <View style={[styles.detailsCard, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', paddingBottom: Math.max(insets.bottom + spacing.md, spacing.xl) }]}>
               <TouchableOpacity onPress={() => setSelectedPeer(null)} style={styles.closeCardBtn}>
                 <Icon name="close" size={20} color={themeColors.textMuted} />
               </TouchableOpacity>

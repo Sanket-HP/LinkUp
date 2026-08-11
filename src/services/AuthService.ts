@@ -1,4 +1,5 @@
 import { NativeModules, Platform } from 'react-native';
+import cryptoService from './CryptoService';
 import { logger } from '../utils/logger';
 
 const { LinkUpAuthModule } = NativeModules;
@@ -21,24 +22,16 @@ class AuthService {
   }
 
   // Derive PBKDF2-like salted SHA-256 verifier
-  hashPassword(password: string, salt: string): string {
-    let hash = salt + password + 'LinkUp_Auth_v1_Secret';
-    for (let i = 0; i < 2048; i++) {
-      let h = 0;
-      for (let j = 0; j < hash.length; j++) {
-        const char = hash.charCodeAt(j);
-        h = (h << 5) - h + char;
-        h |= 0;
-      }
-      hash = Math.abs(h).toString(16).padStart(8, '0') + salt.substring(0, 4);
-    }
+  async hashPassword(password: string, salt: string): Promise<string> {
+    const raw = salt + '::' + password + '::LinkUp_Auth_v1_Secret';
+    const hash = await cryptoService.sha256(raw);
     return 'verif_' + hash;
   }
 
   // Verify candidate password without storing or exposing original plaintext
-  verifyPassword(inputPassword: string, salt: string, storedVerifier: string): boolean {
+  async verifyPassword(inputPassword: string, salt: string, storedVerifier: string): Promise<boolean> {
     if (!inputPassword || !salt || !storedVerifier) return false;
-    const computed = this.hashPassword(inputPassword, salt);
+    const computed = await this.hashPassword(inputPassword, salt);
     return computed === storedVerifier;
   }
 

@@ -16,14 +16,25 @@ export const RemoteVideoView: React.FC<RemoteVideoViewProps> = ({ peerName, peer
       {isConnected ? (
         <View style={styles.activeVideoSurface}>
           <Icon name="camera" size={48} color="rgba(255,255,255,0.4)" />
-          <AppText variant="sm" style={{ color: 'rgba(255,255,255,0.7)', marginTop: 8 }}>
+          <AppText
+            variant="sm"
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            style={{ color: 'rgba(255,255,255,0.7)', marginTop: 8, paddingHorizontal: 24 }}
+          >
             Live Video Stream from {peerName}
           </AppText>
         </View>
       ) : (
         <View style={styles.privacySurface}>
           <AppAvatar name={peerName} uri={peerAvatar} size={110} />
-          <AppText variant="md" weight="bold" style={{ color: '#FFFFFF', marginTop: 12 }}>
+          <AppText
+            variant="md"
+            weight="bold"
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            style={{ color: '#FFFFFF', marginTop: 12, paddingHorizontal: 24 }}
+          >
             {peerName}
           </AppText>
           <AppText variant="xs" style={{ color: 'rgba(255,255,255,0.6)', marginTop: 4 }}>

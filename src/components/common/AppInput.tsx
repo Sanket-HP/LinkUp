@@ -1,14 +1,16 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   TextInput as RNTextInput,
   TextInputProps as RNTextInputProps,
   StyleSheet,
   ViewStyle,
+  Animated,
 } from 'react-native';
 import { AppText } from './AppText';
-import { colors, radius, spacing, typography } from '../../theme';
+import { colors, radius, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
+import { responsiveFontSize } from '../../utils/responsive';
 
 interface AppInputProps extends RNTextInputProps {
   label?: string;
@@ -26,11 +28,41 @@ export const AppInput: React.FC<AppInputProps> = ({
   containerStyle,
   style,
   placeholderTextColor,
+  onFocus,
+  onBlur,
   ...props
 }) => {
   const themeMode = useSettingsStore((s) => s.themeMode);
   const isDark = themeMode === 'dark';
   const themeColors = isDark ? colors.dark : colors.light;
+
+  const [isFocused, setIsFocused] = useState(false);
+  const focusAnim = useRef(new Animated.Value(0)).current;
+
+  const handleFocus = (e: any) => {
+    setIsFocused(true);
+    Animated.timing(focusAnim, {
+      toValue: 1,
+      duration: 180,
+      useNativeDriver: false,
+    }).start();
+    if (onFocus) onFocus(e);
+  };
+
+  const handleBlur = (e: any) => {
+    setIsFocused(false);
+    Animated.timing(focusAnim, {
+      toValue: 0,
+      duration: 180,
+      useNativeDriver: false,
+    }).start();
+    if (onBlur) onBlur(e);
+  };
+
+  const borderColor = focusAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [error ? themeColors.error : themeColors.border, error ? themeColors.error : themeColors.primary],
+  });
 
   return (
     <View style={[styles.wrapper, containerStyle]}>
@@ -40,24 +72,26 @@ export const AppInput: React.FC<AppInputProps> = ({
         </AppText>
       )}
 
-      <View
+      <Animated.View
         style={[
           styles.inputContainer,
           {
             backgroundColor: themeColors.surfaceVariant,
-            borderColor: error ? themeColors.error : themeColors.border,
+            borderColor,
           },
         ]}
       >
         {leftIcon && <View style={styles.leftIconContainer}>{leftIcon}</View>}
 
         <RNTextInput
+          onFocus={handleFocus}
+          onBlur={handleBlur}
           placeholderTextColor={placeholderTextColor || themeColors.textMuted}
           style={[
             styles.input,
             {
               color: themeColors.text,
-              fontSize: typography.fontSize.md,
+              fontSize: responsiveFontSize(15),
             },
             style,
           ]}
@@ -65,7 +99,7 @@ export const AppInput: React.FC<AppInputProps> = ({
         />
 
         {rightIcon && <View style={styles.rightIconContainer}>{rightIcon}</View>}
-      </View>
+      </Animated.View>
 
       {error && (
         <AppText variant="xs" colorKey="error" style={styles.errorText}>
@@ -88,7 +122,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
     paddingHorizontal: spacing.md,
     minHeight: 48,
   },

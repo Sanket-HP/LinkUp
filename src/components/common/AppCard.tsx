@@ -1,13 +1,17 @@
-import React from 'react';
-import { TouchableOpacity, View, StyleSheet, ViewStyle } from 'react-native';
+import React, { useRef } from 'react';
+import { TouchableOpacity, View, ViewStyle, Animated } from 'react-native';
 import { colors, radius, shadows, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
+import { scalePress, scaleRelease } from '../../utils/animations';
+import { triggerHaptic } from '../../utils/haptics';
 
 interface AppCardProps {
   children: React.ReactNode;
   onPress?: () => void;
   style?: ViewStyle;
   variant?: 'elevated' | 'outlined' | 'flat';
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
 }
 
 export const AppCard: React.FC<AppCardProps> = ({
@@ -15,10 +19,30 @@ export const AppCard: React.FC<AppCardProps> = ({
   onPress,
   style,
   variant = 'elevated',
+  accessibilityLabel,
+  accessibilityHint,
 }) => {
   const themeMode = useSettingsStore((s) => s.themeMode);
   const isDark = themeMode === 'dark';
   const themeColors = isDark ? colors.dark : colors.light;
+
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    if (!onPress) return;
+    scalePress(scaleAnim, 0.98).start();
+  };
+
+  const handlePressOut = () => {
+    if (!onPress) return;
+    scaleRelease(scaleAnim).start();
+  };
+
+  const handlePress = () => {
+    if (!onPress) return;
+    triggerHaptic('light');
+    onPress();
+  };
 
   const getStyle = (): ViewStyle => {
     const base: ViewStyle = {
@@ -41,9 +65,20 @@ export const AppCard: React.FC<AppCardProps> = ({
 
   if (onPress) {
     return (
-      <TouchableOpacity activeOpacity={0.7} onPress={onPress} style={[getStyle(), style]}>
-        {children}
-      </TouchableOpacity>
+      <Animated.View style={[{ transform: [{ scale: scaleAnim }] }]}>
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          onPress={handlePress}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+          accessibilityHint={accessibilityHint}
+          style={[getStyle(), style]}
+        >
+          {children}
+        </TouchableOpacity>
+      </Animated.View>
     );
   }
 

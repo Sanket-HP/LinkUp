@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CompositeScreenProps } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
@@ -97,10 +97,10 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
         >
           <AppAvatar name={user?.name || 'User'} uri={user?.avatar} size={54} />
           <View style={styles.profileTextInfo}>
-            <AppText variant="md" weight="bold">
+            <AppText variant="md" weight="bold" numberOfLines={1} ellipsizeMode="tail">
               {user?.name || 'Friend'}
             </AppText>
-            <AppText variant="xs" colorKey="textSecondary">
+            <AppText variant="xs" colorKey="textSecondary" numberOfLines={1} ellipsizeMode="tail">
               {user?.username || '@peer'}
             </AppText>
             <AppText variant="xs" colorKey="primary" style={{ marginTop: 2 }}>

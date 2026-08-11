@@ -147,7 +147,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const trimmedName = displayName.trim();
       const salt = authService.generateSalt();
-      const verifier = authService.hashPassword(password, salt);
+      const verifier = await authService.hashPassword(password, salt);
 
       // Save secure credential verifier
       await storageService.saveAuthCredential({ salt, verifier });
@@ -202,7 +202,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const cred = await storageService.getAuthCredential();
       if (!cred) return false;
 
-      const isValid = authService.verifyPassword(password, cred.salt, cred.verifier);
+      const isValid = await authService.verifyPassword(password, cred.salt, cred.verifier);
       if (isValid) {
         logger.info('AuthStore', 'Password authentication succeeded -> Unlocking LinkUp');
         set({ authStatus: 'AUTHENTICATED' });

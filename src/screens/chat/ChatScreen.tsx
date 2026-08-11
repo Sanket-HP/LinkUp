@@ -31,7 +31,7 @@ import { useUserStore } from '../../store/userStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import { formatDistance, formatDateSeparator, format12HourTime, getTimePeriod } from '../../utils/formatters';
 import cryptoService from '../../services/CryptoService';
-import syncService from '../../services/SyncService';
+import conversationSessionService, { SecurityState } from '../../services/ConversationSessionService';
 import callService from '../../calls/services/CallService';
 import contactService from '../../contacts/services/ContactService';
 import { CallScreen } from '../../calls/components/CallScreen';
@@ -57,6 +57,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
   const setActiveConversationId = useConversationStore((s) => s.setActiveConversationId);
   const user = useUserStore((s) => s.user);
 
+  const [securityState, setSecurityState] = useState<SecurityState>('unavailable');
   const [showSecurityModal, setShowSecurityModal] = useState(false);
   const [showAttachmentSheet, setShowAttachmentSheet] = useState(false);
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
@@ -67,6 +68,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
   const [filterPeriod, setFilterPeriod] = useState<FilterPeriod>('all');
   const [showMenuModal, setShowMenuModal] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
+  const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
 
   const flatListRef = useRef<FlatList>(null);
 
@@ -75,22 +77,43 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
   const themeColors = isDark ? colors.dark : colors.light;
 
   const currentMessages = messagesMap[conversationId] || [];
-  const peerFingerprint = cryptoService.computeFingerprint(peer.id || 'lk_pub_default');
 
-  const reloadBlockedStatus = async () => {
-    await contactService.loadContacts();
-    setIsBlocked(contactService.isBlocked(peer.id));
+  // Derive fingerprint strictly from peer's actual public key
+  const peerFingerprint = peer.publicKey
+    ? cryptoService.computeFingerprintSync(peer.publicKey)
+    : 'Fingerprint unavailable';
+
+  const reloadStatus = async () => {
+    const isB = await contactService.isBlocked(peer.id);
+    setIsBlocked(isB);
+
+    const { securityState: secState } = await conversationSessionService.openConversation(peer.id, conversationId, peer.publicKey);
+    setSecurityState(secState);
   };
 
   useEffect(() => {
     setActiveConversationId(conversationId);
-    syncService.sendReadReceipt(peer.id, conversationId);
-    syncService.initiateSync(peer.id, conversationId);
-    reloadBlockedStatus();
+    reloadStatus();
     return () => {
       setActiveConversationId(null);
     };
   }, [conversationId]);
+
+  const getSecurityLabel = (): string => {
+    switch (securityState) {
+      case 'secured':
+        return 'End-to-end encrypted';
+      case 'verified':
+        return 'Verified identity';
+      case 'negotiating':
+        return 'Establishing secure session...';
+      case 'blocked':
+        return 'Contact blocked';
+      case 'unavailable':
+      default:
+        return 'Secure session status unavailable';
+    }
+  };
 
   const handleSend = (text: string) => {
     if (!user || isBlocked) return;
@@ -133,6 +156,10 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
       Alert.alert('Contact Blocked', 'Unblock this user to make calls.');
       return;
     }
+    if (!peer.publicKey && !peer.id) {
+      Alert.alert('Security Error', 'Cryptographic identity unavailable for this contact.');
+      return;
+    }
     triggerHaptic('light');
     callService.startCall(peer.id);
   };
@@ -140,6 +167,10 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
   const handleVideoCall = () => {
     if (isBlocked) {
       Alert.alert('Contact Blocked', 'Unblock this user to make calls.');
+      return;
+    }
+    if (!peer.publicKey && !peer.id) {
+      Alert.alert('Security Error', 'Cryptographic identity unavailable for this contact.');
       return;
     }
     triggerHaptic('light');
@@ -174,8 +205,8 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
       {
         text: 'Clear Chat',
         style: 'destructive',
-        onPress: () => {
-          clearMessages(conversationId);
+        onPress: async () => {
+          await clearMessages(conversationId);
         },
       },
     ]);
@@ -186,7 +217,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
     triggerHaptic('medium');
     if (isBlocked) {
       await contactService.unblockContact(peer.id);
-      await reloadBlockedStatus();
+      await reloadStatus();
     } else {
       Alert.alert('Block User', `Block ${peer.name}? They will not be able to send messages or start calls with you.`, [
         { text: 'Cancel', style: 'cancel' },
@@ -195,26 +226,33 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
           style: 'destructive',
           onPress: async () => {
             await contactService.blockContact(peer.id);
-            await reloadBlockedStatus();
+            await reloadStatus();
           },
         },
       ]);
     }
   };
 
-  // Filtered messages for in-chat search
+  const handleSelectSearchResult = (msgId: string) => {
+    setShowSearchModal(false);
+    const targetIdx = currentMessages.findIndex((m) => m.id === msgId);
+    if (targetIdx >= 0 && flatListRef.current) {
+      flatListRef.current.scrollToIndex({ index: targetIdx, animated: true });
+      setHighlightedMsgId(msgId);
+      setTimeout(() => setHighlightedMsgId(null), 2500);
+    }
+  };
+
   const searchFilteredMessages = currentMessages.filter((m) => {
     const contentText = (m.content || m.text || '').toLowerCase();
     const q = searchQuery.toLowerCase();
     if (q && !contentText.includes(q)) return false;
 
-    // Filter Type
     if (filterType === 'photos' && !(m.type === 'image' || !!m.mediaUrl)) return false;
     if (filterType === 'docs' && !(m.type === 'file' || !!m.filePath)) return false;
     if (filterType === 'links' && !contentText.match(/https?:\/\/[^\s]+/)) return false;
     if (filterType === 'messages' && (m.type === 'image' || m.type === 'file' || m.type === 'voice')) return false;
 
-    // Filter Period
     if (filterPeriod !== 'all' && getTimePeriod(m.timestamp) !== filterPeriod) return false;
 
     return true;
@@ -228,7 +266,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
-      {/* Voice & Video Call Active & Incoming Overlays */}
+      {/* Call Overlays */}
       <CallScreen peerName={peer.name} peerAvatar={peer.avatar} />
       <VideoCallScreen peerName={peer.name} peerAvatar={peer.avatar} />
       <IncomingCallModal callerName={peer.name} callerAvatar={peer.avatar} />
@@ -251,8 +289,8 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
             </AppText>
             <View style={styles.securityBadgeRow}>
               <TouchableOpacity onPress={() => setShowSecurityModal(true)} style={styles.securityBadge}>
-                <AppText variant="xs" weight="semiBold" colorKey="primary">
-                  Encrypted P2P
+                <AppText variant="xs" weight="semiBold" colorKey={securityState === 'secured' || securityState === 'verified' ? 'primary' : 'textMuted'}>
+                  {getSecurityLabel()}
                 </AppText>
               </TouchableOpacity>
               <AppText variant="xs" colorKey="textMuted" style={{ marginLeft: spacing.xs }}>
@@ -270,7 +308,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
           <Icon name="camera" size={18} color={themeColors.primary} />
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => setShowMenuModal(true)} style={styles.infoBtn} accessibilityLabel="Menu">
+        <TouchableOpacity onPress={() => setShowMenuModal(true)} style={styles.infoBtn} accessibilityLabel="Menu options">
           <Icon name="send" size={18} color={themeColors.text} />
         </TouchableOpacity>
       </View>
@@ -281,7 +319,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
           <AppText variant="xs" style={{ color: '#EF4444' }}>
             You blocked this contact. Messages & calls are suppressed.
           </AppText>
-          <TouchableOpacity onPress={handleToggleBlock} style={{ marginLeft: 8 }}>
+          <TouchableOpacity onPress={handleToggleBlock} style={{ marginLeft: 8 }} accessibilityLabel="Unblock contact">
             <AppText variant="xs" weight="bold" style={{ color: '#3B82F6', textDecorationLine: 'underline' }}>
               Unblock
             </AppText>
@@ -289,7 +327,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
         </View>
       )}
 
-      {/* Messages List with Date Separators */}
+      {/* Messages List */}
       <FlatList
         ref={flatListRef}
         data={currentMessages}
@@ -317,8 +355,10 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
             !prevMsg ||
             formatDateSeparator(item.timestamp) !== formatDateSeparator(prevMsg.timestamp);
 
+          const isHighlighted = item.id === highlightedMsgId;
+
           return (
-            <View>
+            <View style={isHighlighted ? { backgroundColor: 'rgba(59, 130, 246, 0.2)', borderRadius: 8, padding: 2 } : undefined}>
               {showDateSeparator && (
                 <View style={styles.dateSeparatorBox}>
                   <View style={[styles.dateSeparatorBadge, { backgroundColor: themeColors.surfaceVariant }]}>
@@ -360,7 +400,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
         onSendVoiceNote={handleSendVoiceNote}
       />
 
-      {/* In-Chat Menu Options Modal */}
+      {/* Options Modal */}
       <AppModal visible={showMenuModal} onClose={() => setShowMenuModal(false)} title="Chat Options">
         <View style={styles.menuModalContent}>
           <TouchableOpacity
@@ -369,6 +409,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
               navigation.navigate('UserProfile', { peer });
             }}
             style={styles.menuModalRow}
+            accessibilityLabel="View contact profile"
           >
             <Icon name="edit" size={20} color={themeColors.text} style={{ marginRight: 12 }} />
             <AppText variant="md" weight="medium">View Contact Profile</AppText>
@@ -380,6 +421,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
               setShowSearchModal(true);
             }}
             style={styles.menuModalRow}
+            accessibilityLabel="Search messages"
           >
             <Icon name="search" size={20} color={themeColors.text} style={{ marginRight: 12 }} />
             <AppText variant="md" weight="medium">Search Messages</AppText>
@@ -391,17 +433,18 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
               navigation.navigate('MediaLinksDocs', { conversationId, peerName: peer.name || peer.displayName || 'Chat' });
             }}
             style={styles.menuModalRow}
+            accessibilityLabel="Media links and docs"
           >
             <Icon name="send" size={20} color={themeColors.text} style={{ marginRight: 12 }} />
             <AppText variant="md" weight="medium">Media, Links & Docs</AppText>
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={handleClearChat} style={styles.menuModalRow}>
+          <TouchableOpacity onPress={handleClearChat} style={styles.menuModalRow} accessibilityLabel="Clear chat">
             <Icon name="trash" size={20} color="#EF4444" style={{ marginRight: 12 }} />
             <AppText variant="md" weight="medium" style={{ color: '#EF4444' }}>Clear Chat</AppText>
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={handleToggleBlock} style={styles.menuModalRow}>
+          <TouchableOpacity onPress={handleToggleBlock} style={styles.menuModalRow} accessibilityLabel="Toggle block user">
             <Icon name="shield" size={20} color="#EF4444" style={{ marginRight: 12 }} />
             <AppText variant="md" weight="bold" style={{ color: '#EF4444' }}>
               {isBlocked ? 'Unblock User' : 'Block User'}
@@ -410,7 +453,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
         </View>
       </AppModal>
 
-      {/* Message Info & Long Press Actions Sheet Modal */}
+      {/* Message Info Modal */}
       <AppModal
         visible={selectedMessageInfo !== null}
         onClose={() => setSelectedMessageInfo(null)}
@@ -456,6 +499,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
                 variant="outline"
                 size="sm"
                 style={{ flex: 1, marginRight: 6 }}
+                accessibilityLabel="Copy text"
               />
               <AppButton
                 title="Delete for Me"
@@ -463,13 +507,14 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
                 variant="outline"
                 size="sm"
                 style={{ flex: 1, marginLeft: 6 }}
+                accessibilityLabel="Delete for me"
               />
             </View>
           </View>
         )}
       </AppModal>
 
-      {/* In-Chat Search & Filters Modal */}
+      {/* Search & Filters Modal */}
       <AppModal
         visible={showSearchModal}
         onClose={() => setShowSearchModal(false)}
@@ -526,10 +571,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
             {searchFilteredMessages.map((m) => (
               <TouchableOpacity
                 key={m.id}
-                onPress={() => {
-                  setShowSearchModal(false);
-                  // Highlight message
-                }}
+                onPress={() => handleSelectSearchResult(m.id)}
                 style={[styles.searchResultItem, { backgroundColor: themeColors.surfaceVariant }]}
               >
                 <AppText variant="xs" weight="bold" numberOfLines={1}>
@@ -544,15 +586,15 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
         </View>
       </AppModal>
 
-      {/* Security Info Modal */}
+      {/* Security Details Modal */}
       <AppModal
         visible={showSecurityModal}
         onClose={() => setShowSecurityModal(false)}
-        title="P2P Encryption Details"
+        title="P2P Security Details"
       >
         <View style={styles.modalBody}>
           <AppText variant="sm" colorKey="textSecondary" style={{ marginBottom: spacing.sm }}>
-            This conversation is protected using ECDH key exchange and AES-256-GCM authenticated end-to-end encryption.
+            Status: {getSecurityLabel()}
           </AppText>
 
           <View style={[styles.fingerprintBox, { backgroundColor: themeColors.surfaceVariant }]}>

@@ -22,7 +22,7 @@ class MediaEncryptionService {
       return null;
     }
 
-    const encrypted = cryptoService.encryptPayload(session.sessionKey, chunk.encryptedPayload);
+    const encrypted = cryptoService.encryptPayloadSync(session.sessionKey, chunk.encryptedPayload);
 
     return {
       transferId: chunk.transferId,
@@ -43,7 +43,7 @@ class MediaEncryptionService {
       return null;
     }
 
-    const decrypted = cryptoService.decryptPayload(
+    const decrypted = cryptoService.decryptPayloadSync(
       session.sessionKey,
       encryptedChunk.ciphertext,
       encryptedChunk.nonce,

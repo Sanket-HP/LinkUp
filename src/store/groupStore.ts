@@ -28,30 +28,34 @@ export const useGroupStore = create<GroupState>((set, get) => ({
   },
 
   createGroup: async (name, description, avatar, isPrivate) => {
-    const newGroup = await groupService.createGroup(name, description, avatar, isPrivate);
-    const updated = groupService.getAllGroups();
+    const newGroup = await groupService.createGroup(name, description, isPrivate);
+    const updated = await groupService.getAllGroups();
     set({ groups: updated, activeGroupId: newGroup.groupId });
     return newGroup;
   },
 
   addMember: async (groupId, memberUser) => {
-    await groupService.addMember(groupId, memberUser);
-    set({ groups: groupService.getAllGroups() });
+    await groupService.addMember(groupId, memberUser.userId);
+    const updated = await groupService.getAllGroups();
+    set({ groups: updated });
   },
 
   removeMember: async (groupId, memberId) => {
     await groupService.removeMember(groupId, memberId);
-    set({ groups: groupService.getAllGroups() });
+    const updated = await groupService.getAllGroups();
+    set({ groups: updated });
   },
 
   promoteToAdmin: async (groupId, memberId) => {
     await groupService.promoteToAdmin(groupId, memberId);
-    set({ groups: groupService.getAllGroups() });
+    const updated = await groupService.getAllGroups();
+    set({ groups: updated });
   },
 
   sendGroupMessage: async (groupId, text) => {
     await groupService.sendGroupMessage(groupId, text);
-    set({ groups: groupService.getAllGroups() });
+    const updated = await groupService.getAllGroups();
+    set({ groups: updated });
   },
 
   setActiveGroupId: (groupId) => {
@@ -60,7 +64,8 @@ export const useGroupStore = create<GroupState>((set, get) => ({
 
   joinGroupFromInvite: async (payload) => {
     const joined = await groupService.joinGroupFromInvite(payload);
-    set({ groups: groupService.getAllGroups(), activeGroupId: joined.groupId });
+    const updated = await groupService.getAllGroups();
+    set({ groups: updated, activeGroupId: joined.groupId });
     return joined;
   },
 }));

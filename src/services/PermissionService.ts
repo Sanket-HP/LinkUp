@@ -1,4 +1,4 @@
-import { PermissionsAndroid, Platform } from 'react-native';
+import { PermissionsAndroid, Platform, Linking } from 'react-native';
 import { logger } from '../utils/logger';
 
 export interface PermissionStatusResult {
@@ -7,6 +7,102 @@ export interface PermissionStatusResult {
 }
 
 class PermissionService {
+  async openSettings(): Promise<void> {
+    try {
+      await Linking.openSettings();
+    } catch (err) {
+      logger.error('Permissions', 'Failed to open application settings:', err);
+    }
+  }
+
+  async requestCameraPermission(): Promise<boolean> {
+    if (Platform.OS !== 'android') return true;
+    try {
+      const hasPermission = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.CAMERA);
+      if (hasPermission) return true;
+
+      const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA, {
+        title: 'Camera Permission Required',
+        message: 'LinkUp needs access to your camera for QR scanning and video calling.',
+        buttonPositive: 'Grant',
+        buttonNegative: 'Cancel',
+      });
+      const granted = result === PermissionsAndroid.RESULTS.GRANTED;
+      logger.info('Permissions', `Camera permission request: ${granted ? 'GRANTED' : 'DENIED'}`);
+      return granted;
+    } catch (err) {
+      logger.error('Permissions', 'Error requesting camera permission:', err);
+      return false;
+    }
+  }
+
+  async requestMicrophonePermission(): Promise<boolean> {
+    if (Platform.OS !== 'android') return true;
+    try {
+      const hasPermission = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+      if (hasPermission) return true;
+
+      const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO, {
+        title: 'Microphone Permission Required',
+        message: 'LinkUp needs access to your microphone for voice messaging and audio/video calling.',
+        buttonPositive: 'Grant',
+        buttonNegative: 'Cancel',
+      });
+      const granted = result === PermissionsAndroid.RESULTS.GRANTED;
+      logger.info('Permissions', `Microphone permission request: ${granted ? 'GRANTED' : 'DENIED'}`);
+      return granted;
+    } catch (err) {
+      logger.error('Permissions', 'Error requesting microphone permission:', err);
+      return false;
+    }
+  }
+
+  async requestMediaPermission(): Promise<boolean> {
+    if (Platform.OS !== 'android') return true;
+    const apiLevel = Platform.Version as number;
+
+    try {
+      if (apiLevel >= 33) {
+        const perms = [
+          PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES,
+          PermissionsAndroid.PERMISSIONS.READ_MEDIA_VIDEO,
+          PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO,
+        ];
+        const results = await PermissionsAndroid.requestMultiple(perms as any);
+        const granted = Object.values(results).some((val) => val === PermissionsAndroid.RESULTS.GRANTED);
+        logger.info('Permissions', `Media permissions (Android 13+): ${granted ? 'GRANTED' : 'DENIED'}`);
+        return granted;
+      } else {
+        const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE);
+        const granted = result === PermissionsAndroid.RESULTS.GRANTED;
+        logger.info('Permissions', `Media storage permission: ${granted ? 'GRANTED' : 'DENIED'}`);
+        return granted;
+      }
+    } catch (err) {
+      logger.error('Permissions', 'Error requesting media permission:', err);
+      return false;
+    }
+  }
+
+  async requestNotificationPermission(): Promise<boolean> {
+    if (Platform.OS !== 'android') return true;
+    const apiLevel = Platform.Version as number;
+    if (apiLevel < 33) return true;
+
+    try {
+      const hasPermission = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+      if (hasPermission) return true;
+
+      const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+      const granted = result === PermissionsAndroid.RESULTS.GRANTED;
+      logger.info('Permissions', `Notification permission: ${granted ? 'GRANTED' : 'DENIED'}`);
+      return granted;
+    } catch (err) {
+      logger.error('Permissions', 'Error requesting notification permission:', err);
+      return false;
+    }
+  }
+
   async checkNearbyPermissions(): Promise<PermissionStatusResult> {
     if (Platform.OS !== 'android') {
       return { granted: true, missingPermissions: [] };

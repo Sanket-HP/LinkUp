@@ -15,15 +15,15 @@ class IdentityService {
       const newDeviceId = `linkup_device_${generateUUID().slice(0, 8)}`;
       storedIdentity = {
         id: newDeviceId,
-        name: 'Android Device Node',
-        model: 'LinkUp P2P Mesh',
+        name: 'LinkUp Android Node',
+        model: 'LinkUp P2P Node',
         platform: 'android',
-        supportedTransports: ['Mock', 'BLE', 'WiFi-Direct'],
+        supportedTransports: ['BLE', 'WiFi-Direct'],
       };
       await storageService.saveIdentity(storedIdentity);
-      logger.info('Identity', `Generated new device identity: ${storedIdentity.id}`);
+      logger.info('Identity', `Generated & persisted new stable device identity: ${storedIdentity.id}`);
     } else {
-      logger.info('Identity', `Loaded existing device identity: ${storedIdentity.id}`);
+      logger.info('Identity', `Loaded existing stable device identity: ${storedIdentity.id}`);
     }
 
     if (!storedUser) {
@@ -31,19 +31,19 @@ class IdentityService {
       const now = Date.now();
       storedUser = {
         id: newUserId,
-        displayName: 'Sanket',
-        name: 'Sanket',
-        username: '@sanket',
-        bio: 'Building the future.',
-        avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
+        displayName: 'LinkUp User',
+        name: 'LinkUp User',
+        username: `@user_${newUserId.slice(-6)}`,
+        bio: 'LinkUp Offline P2P Node',
+        avatar: '',
         deviceId: storedIdentity.id,
         createdAt: now,
         updatedAt: now,
       };
       await storageService.saveUser(storedUser);
-      logger.info('Identity', `Generated default user profile: ${storedUser.id} (${storedUser.displayName})`);
+      logger.info('Identity', `Generated and saved new user profile: ${storedUser.id}`);
     } else {
-      logger.info('Identity', `Loaded existing user profile: ${storedUser.id} (${storedUser.displayName})`);
+      logger.info('Identity', `Loaded existing user profile from SQLite: ${storedUser.id} (${storedUser.displayName})`);
     }
 
     this.user = storedUser;
@@ -69,7 +69,7 @@ class IdentityService {
 
     await storageService.saveUser(updatedUser);
     this.user = updatedUser;
-    logger.info('Identity', `Updated profile for ${updatedUser.id}`);
+    logger.info('Identity', `Updated profile for ${updatedUser.id} in SQLite`);
     return updatedUser;
   }
 

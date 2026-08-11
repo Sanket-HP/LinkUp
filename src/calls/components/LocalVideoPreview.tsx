@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '../../components/common/AppText';
 import { Icon } from '../../components/common/Icon';
 import videoEngine from '../services/VideoEngine';
@@ -10,10 +11,12 @@ interface LocalVideoPreviewProps {
 }
 
 export const LocalVideoPreview: React.FC<LocalVideoPreviewProps> = ({ cameraEnabled }) => {
+  const insets = useSafeAreaInsets();
   const isFront = videoEngine.getIsFrontCamera();
+  const topInset = Math.max(insets.top + spacing.xs, 50);
 
   return (
-    <View style={styles.previewBox}>
+    <View style={[styles.previewBox, { top: topInset }]}>
       {cameraEnabled ? (
         <View style={styles.cameraSurface}>
           <Icon name="camera" size={24} color="#FFFFFF" />
@@ -36,7 +39,6 @@ export const LocalVideoPreview: React.FC<LocalVideoPreviewProps> = ({ cameraEnab
 const styles = StyleSheet.create({
   previewBox: {
     position: 'absolute',
-    top: 60,
     right: 20,
     width: 100,
     height: 140,
@@ -46,6 +48,7 @@ const styles = StyleSheet.create({
     borderColor: '#3B82F6',
     backgroundColor: '#0F172A',
     zIndex: 20,
+    elevation: 6,
   },
   cameraSurface: {
     flex: 1,
