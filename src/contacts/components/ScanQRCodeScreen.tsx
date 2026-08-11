@@ -46,7 +46,7 @@ interface ScanQRCodeScreenProps {
 
 export const ScanQRCodeScreen: React.FC<ScanQRCodeScreenProps> = ({ onClose, navigation }) => {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const setSystemDialogActive = useAuthStore((s) => s.setSystemDialogActive);
   const closeScannerStore = useQRScanStore((s) => s.closeScanner);
 
@@ -276,9 +276,13 @@ export const ScanQRCodeScreen: React.FC<ScanQRCodeScreenProps> = ({ onClose, nav
     onClose();
   };
 
-  const frameSize = Math.min(width * 0.75, 290);
+  const isLandscape = width > height;
   const topPadding = Math.max(insets.top, 16);
   const bottomPadding = Math.max(insets.bottom, 20);
+
+  const availableHeight = height - topPadding - bottomPadding - 160;
+  const maxFrame = isLandscape ? Math.min(availableHeight, width * 0.45) : Math.min(width * 0.75, availableHeight);
+  const frameSize = Math.max(200, Math.floor(Math.min(maxFrame, 320)));
 
   const laserTranslateY = laserAnim.interpolate({
     inputRange: [0, 1],

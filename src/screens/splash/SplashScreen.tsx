@@ -16,7 +16,7 @@ import { logger } from '../../utils/logger';
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
 
 export const SplashScreen: React.FC<Props> = ({ navigation }) => {
-  const scaleAnim = React.useRef(new Animated.Value(0.85)).current;
+  const scaleAnim = React.useRef(new Animated.Value(0.96)).current;
   const opacityAnim = React.useRef(new Animated.Value(0)).current;
 
   const initializeApp = useAppStore((s) => s.initializeApp);
@@ -34,12 +34,12 @@ export const SplashScreen: React.FC<Props> = ({ navigation }) => {
     Animated.parallel([
       Animated.timing(scaleAnim, {
         toValue: 1,
-        duration: 900,
+        duration: 600,
         useNativeDriver: true,
       }),
       Animated.timing(opacityAnim, {
         toValue: 1,
-        duration: 900,
+        duration: 600,
         useNativeDriver: true,
       }),
     ]).start();
@@ -65,7 +65,7 @@ export const SplashScreen: React.FC<Props> = ({ navigation }) => {
             navigation.replace('Main');
           }
         }
-      }, 1600);
+      }, 1400);
     };
 
     init();
@@ -84,7 +84,7 @@ export const SplashScreen: React.FC<Props> = ({ navigation }) => {
       >
         <View style={styles.brandBox}>
           <Image
-            source={BRAND_ASSETS.smallAppMark}
+            source={BRAND_ASSETS.splashLogo}
             style={styles.logoImage}
             resizeMode="contain"
           />

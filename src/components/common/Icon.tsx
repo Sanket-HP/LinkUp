@@ -39,7 +39,8 @@ export type IconName =
   | 'signal'
   | 'attachment'
   | 'close'
-  | 'volume-2';
+  | 'volume-2'
+  | 'qr';
 
 interface IconProps {
   name: IconName;
@@ -543,6 +544,67 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 borderWidth: strokeWidth,
                 borderColor: color,
                 transform: [{ rotate: '-35deg' }],
+              }}
+            />
+          </View>
+        );
+
+      case 'qr':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
+            <View
+              style={{
+                width: size * 0.36,
+                height: size * 0.36,
+                borderWidth: strokeWidth * 1.2,
+                borderColor: color,
+                position: 'absolute',
+                top: size * 0.08,
+                left: size * 0.08,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <View style={{ width: size * 0.14, height: size * 0.14, backgroundColor: color }} />
+            </View>
+            <View
+              style={{
+                width: size * 0.36,
+                height: size * 0.36,
+                borderWidth: strokeWidth * 1.2,
+                borderColor: color,
+                position: 'absolute',
+                top: size * 0.08,
+                right: size * 0.08,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <View style={{ width: size * 0.14, height: size * 0.14, backgroundColor: color }} />
+            </View>
+            <View
+              style={{
+                width: size * 0.36,
+                height: size * 0.36,
+                borderWidth: strokeWidth * 1.2,
+                borderColor: color,
+                position: 'absolute',
+                bottom: size * 0.08,
+                left: size * 0.08,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <View style={{ width: size * 0.14, height: size * 0.14, backgroundColor: color }} />
+            </View>
+            <View
+              style={{
+                width: size * 0.22,
+                height: size * 0.22,
+                backgroundColor: color,
+                position: 'absolute',
+                bottom: size * 0.12,
+                right: size * 0.12,
               }}
             />
           </View>

@@ -32,7 +32,7 @@ interface MyQRCodeScreenProps {
 
 export const MyQRCodeScreen: React.FC<MyQRCodeScreenProps> = ({ onClose }) => {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
 
   const [userName, setUserName] = useState('User');
   const [userAvatar, setUserAvatar] = useState<string | undefined>();
@@ -126,8 +126,10 @@ export const MyQRCodeScreen: React.FC<MyQRCodeScreenProps> = ({ onClose }) => {
     }
   };
 
-  const qrSize = Math.min(width * 0.58, 220);
-  const cardWidth = Math.min(width * 0.9, 440);
+  const isLandscape = width > height;
+  const maxQrDimension = isLandscape ? Math.min(height * 0.42, 220) : Math.min(width * 0.65, 260);
+  const qrSize = Math.max(160, Math.floor(maxQrDimension));
+  const cardWidth = isLandscape ? Math.min(width * 0.7, 500) : Math.min(width * 0.92, 420);
   const topPadding = Math.max(insets.top, 16);
 
   return (

@@ -117,7 +117,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
         </View>
 
         <ToggleRow
-          icon="shield"
+          icon="lock"
           title="Biometric Unlock"
           subtitle={
             biometricAvailability.available
@@ -137,14 +137,14 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
         />
 
         <SettingsItem
-          icon="wifi"
+          icon="signal"
           title="Network Diagnostics"
           subtitle="Check local radios, active P2P mesh routes & queue"
           onPress={() => navigation.navigate('Diagnostics')}
         />
 
         <SettingsItem
-          icon="lock"
+          icon="clock"
           title="Auto-Lock Timeout"
           subtitle="Lock LinkUp when in background"
           value={
