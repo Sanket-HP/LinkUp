@@ -7,6 +7,7 @@ import com.facebook.react.uimanager.ViewManager
 import com.linkup.auth.LinkUpAuthModule
 import com.linkup.calls.LinkUpCallModule
 import com.linkup.notifications.LinkUpNotificationModule
+import com.linkup.qr.LinkUpQRScannerViewManager
 import com.linkup.storage.LinkUpCryptoModule
 import com.linkup.storage.LinkUpSQLiteModule
 import com.linkup.storage.LinkUpStorageModule
@@ -28,7 +29,8 @@ class LinkUpNearbyPackage : ReactPackage {
     }
 
     override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> {
-        return emptyList()
+        val managers = ArrayList<ViewManager<*, *>>()
+        managers.add(LinkUpQRScannerViewManager())
+        return managers
     }
 }
-

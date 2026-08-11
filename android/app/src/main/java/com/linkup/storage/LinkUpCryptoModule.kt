@@ -67,8 +67,10 @@ class LinkUpCryptoModule(reactContext: ReactApplicationContext) : ReactContextBa
                         KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
                     )
                         .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
-                        .setDigits(256)
-                        .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA512)
+                        .setDigests(
+                            KeyProperties.DIGEST_SHA256,
+                            KeyProperties.DIGEST_SHA512
+                    )
                         .build()
                     kpg.initialize(spec)
                 } else {
