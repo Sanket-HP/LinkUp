@@ -1,4 +1,4 @@
-import { NativeModules, Platform } from 'react-native';
+import { NativeModules, Platform, Alert } from 'react-native';
 import { useCallStore } from '../store/callStore';
 import { CallSession, CallHistoryItem, CallType } from '../models/CallSession';
 import callSignalingService from './CallSignalingService';
@@ -29,14 +29,32 @@ class CallService {
     const hasMic = await permissionService.requestMicrophonePermission();
     if (!hasMic) {
       logger.warn('CallService', 'Microphone permission denied. Cannot start call.');
-      throw new Error('Microphone permission required to start call');
+      Alert.alert(
+        'Permission Required',
+        'Camera and microphone access are required for voice and video calls.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => permissionService.openAppSettings() },
+          { text: 'Try Again', onPress: () => this.startCall(peerId, type) },
+        ]
+      );
+      return '';
     }
 
     if (type === 'video') {
       const hasCam = await permissionService.requestCameraPermission();
       if (!hasCam) {
         logger.warn('CallService', 'Camera permission denied. Cannot start video call.');
-        throw new Error('Camera permission required to start video call');
+        Alert.alert(
+          'Permission Required',
+          'Camera and microphone access are required for video calls.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => permissionService.openAppSettings() },
+            { text: 'Try Again', onPress: () => this.startCall(peerId, type) },
+          ]
+        );
+        return '';
       }
     }
 
@@ -121,6 +139,36 @@ class CallService {
     if (!active || active.callId !== callId || (active.state !== 'ringing' && active.state !== 'calling')) {
       logger.warn('CallService', `Cannot accept call ${callId} in state ${active?.state}`);
       return;
+    }
+
+    const hasMic = await permissionService.requestMicrophonePermission();
+    if (!hasMic) {
+      Alert.alert(
+        'Permission Required',
+        'Camera and microphone access are required for video calls.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => permissionService.openAppSettings() },
+          { text: 'Try Again', onPress: () => this.acceptCall(callId) },
+        ]
+      );
+      return;
+    }
+
+    if (active.type === 'video') {
+      const hasCam = await permissionService.requestCameraPermission();
+      if (!hasCam) {
+        Alert.alert(
+          'Permission Required',
+          'Camera and microphone access are required for video calls.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => permissionService.openAppSettings() },
+            { text: 'Try Again', onPress: () => this.acceptCall(callId) },
+          ]
+        );
+        return;
+      }
     }
 
     this.clearCallTimeout();
@@ -261,6 +309,8 @@ class CallService {
       result: 'completed',
       startedAt: active.startedAt || Date.now(),
       durationSeconds: duration,
+      isRecorded: !!active.recordingFilePath,
+      recordingFilePath: active.recordingFilePath,
     };
     await callHistoryService.addHistoryItem(historyItem);
 
@@ -325,6 +375,58 @@ class CallService {
       const nextSpeaker = !active.speakerEnabled;
       audioEngine.setSpeakerEnabled(nextSpeaker);
       useCallStore.getState().setSpeakerEnabled(nextSpeaker);
+    }
+  }
+
+  async startRecording(): Promise<boolean> {
+    const active = useCallStore.getState().activeCall;
+    if (!active || active.state !== 'connected') return false;
+
+    if (Platform.OS === 'android' && LinkUpCallModule?.startCallRecording) {
+      try {
+        const res = await LinkUpCallModule.startCallRecording(active.callId, active.type);
+        useCallStore.getState().setCallSession({
+          ...active,
+          isRecording: true,
+          recordingStartedAt: Date.now(),
+          recordingFilePath: res.filePath,
+        });
+        logger.info('CallService', `Started call recording: ${res.filePath}`);
+        return true;
+      } catch (err) {
+        logger.warn('CallService', 'Failed to start native call recording:', err);
+      }
+    }
+    return false;
+  }
+
+  async stopRecording(): Promise<boolean> {
+    const active = useCallStore.getState().activeCall;
+    if (!active || !active.isRecording) return false;
+
+    if (Platform.OS === 'android' && LinkUpCallModule?.stopCallRecording) {
+      try {
+        await LinkUpCallModule.stopCallRecording();
+        useCallStore.getState().setCallSession({
+          ...active,
+          isRecording: false,
+        });
+        logger.info('CallService', 'Stopped call recording');
+        return true;
+      } catch (err) {
+        logger.warn('CallService', 'Failed to stop native call recording:', err);
+      }
+    }
+    return false;
+  }
+
+  async toggleRecording(): Promise<void> {
+    const active = useCallStore.getState().activeCall;
+    if (!active || active.state !== 'connected') return;
+    if (active.isRecording) {
+      await this.stopRecording();
+    } else {
+      await this.startRecording();
     }
   }
 

@@ -26,6 +26,9 @@ export interface CallSession {
   muted: boolean;
   cameraEnabled: boolean;
   speakerEnabled: boolean;
+  isRecording?: boolean;
+  recordingStartedAt?: number;
+  recordingFilePath?: string;
 }
 
 export type CallResult =
@@ -46,4 +49,7 @@ export interface CallHistoryItem {
   result: CallResult;
   startedAt: number;
   durationSeconds: number;
+  isRecorded?: boolean;
+  recordingFilePath?: string;
+  recordingSizeBytes?: number;
 }

@@ -12,6 +12,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { AppText } from '../../components/common/AppText';
 import { AppAvatar } from '../../components/common/AppAvatar';
+import { AppModal } from '../../components/common/AppModal';
 import { Icon } from '../../components/common/Icon';
 import { EmptyState } from '../../components/common/EmptyState';
 import { CallHistoryItem } from '../models/CallSession';
@@ -19,7 +20,7 @@ import callHistoryService from '../services/CallHistoryService';
 import callService from '../services/CallService';
 import { colors, radius, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
-import { formatTime, formatDuration } from '../../utils/formatters';
+import { formatTime, formatDateSeparator, formatDuration } from '../../utils/formatters';
 import { triggerHaptic } from '../../utils/haptics';
 import { fadeIn, slideUp } from '../../utils/animations';
 
@@ -30,7 +31,8 @@ const AnimatedHistoryRow: React.FC<{
   index: number;
   themeColors: typeof colors.light;
   onCallBack: (item: CallHistoryItem) => void;
-}> = ({ item, index, themeColors, onCallBack }) => {
+  onSelectDetails: (item: CallHistoryItem) => void;
+}> = ({ item, index, themeColors, onCallBack, onSelectDetails }) => {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(12)).current;
 
@@ -62,9 +64,9 @@ const AnimatedHistoryRow: React.FC<{
     >
       <TouchableOpacity
         activeOpacity={0.75}
-        onPress={() => onCallBack(item)}
+        onPress={() => onSelectDetails(item)}
         accessibilityRole="button"
-        accessibilityLabel={`Call ${item.peerName || item.peerId}`}
+        accessibilityLabel={`View call details for ${item.peerName || item.peerId}`}
         style={styles.cardContent}
       >
         <AppAvatar name={item.peerName || 'Peer'} size={46} />
@@ -94,6 +96,14 @@ const AnimatedHistoryRow: React.FC<{
             <AppText variant="xs" colorKey="textMuted" numberOfLines={1} ellipsizeMode="tail" style={{ flex: 1 }}>
               {item.callType === 'video' ? 'Video' : 'Voice'} Call • {isMissed ? (item.result === 'timeout' ? 'No Answer' : 'Missed / Declined') : formatDuration(item.durationSeconds)}
             </AppText>
+
+            {item.isRecorded && (
+              <View style={styles.recBadgeInline}>
+                <AppText variant="xs" weight="bold" style={{ color: '#EF4444', fontSize: 10 }}>
+                  REC
+                </AppText>
+              </View>
+            )}
           </View>
         </View>
       </TouchableOpacity>
@@ -115,6 +125,7 @@ export const CallHistoryScreen: React.FC<Props> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const [history, setHistory] = useState<CallHistoryItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<CallHistoryItem | null>(null);
 
   const themeMode = useSettingsStore((s) => s.themeMode);
   const isDark = themeMode === 'dark';
@@ -140,24 +151,19 @@ export const CallHistoryScreen: React.FC<Props> = ({ navigation }) => {
     }
   };
 
-  const handleClearConfirm = () => {
+  const handleClearHistory = () => {
     triggerHaptic('medium');
-    Alert.alert(
-      'Clear Call History?',
-      'This will permanently remove your local call history from your device.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Clear History',
-          style: 'destructive',
-          onPress: async () => {
-            await callHistoryService.clearHistory();
-            setHistory([]);
-          },
+    Alert.alert('Clear Call History', 'Clear all call history logs from this device?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Clear All',
+        style: 'destructive',
+        onPress: async () => {
+          await callHistoryService.clearHistory();
+          setHistory([]);
         },
-      ],
-      { cancelable: true }
-    );
+      },
+    ]);
   };
 
   const topPadding = Math.max(insets.top, 16);
@@ -166,60 +172,94 @@ export const CallHistoryScreen: React.FC<Props> = ({ navigation }) => {
     <View style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Header */}
       <View style={[styles.header, { paddingTop: topPadding, backgroundColor: themeColors.surface, borderBottomColor: themeColors.border }]}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back">
           <Icon name="back" size={22} color={themeColors.text} />
         </TouchableOpacity>
-        <AppText variant="lg" weight="bold">
-          Call History ({history.length})
+
+        <AppText variant="lg" weight="bold" style={{ flex: 1, marginLeft: spacing.xs }}>
+          Call History
         </AppText>
-        {history.length > 0 ? (
-          <TouchableOpacity
-            onPress={handleClearConfirm}
-            style={styles.backBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Clear history"
-          >
-            <Icon name="trash" size={18} color="#EF4444" />
+
+        {history.length > 0 && (
+          <TouchableOpacity onPress={handleClearHistory} style={styles.headerActionBtn} accessibilityRole="button" accessibilityLabel="Clear history">
+            <Icon name="trash" size={20} color={themeColors.text} />
           </TouchableOpacity>
-        ) : (
-          <View style={{ width: 36 }} />
         )}
       </View>
 
-      <View style={styles.content}>
+      {/* Details Modal */}
+      {selectedItem && (
+        <AppModal
+          visible={!!selectedItem}
+          onClose={() => setSelectedItem(null)}
+          title="Call Log Details"
+        >
+          <View style={styles.modalBody}>
+            <View style={styles.modalAvatarRow}>
+              <AppAvatar name={selectedItem.peerName || 'Peer'} size={60} />
+              <View style={{ marginLeft: spacing.md }}>
+                <AppText variant="md" weight="bold">
+                  {selectedItem.peerName || selectedItem.peerId}
+                </AppText>
+                <AppText variant="xs" colorKey="textSecondary">
+                  {selectedItem.callType === 'video' ? 'Video Call' : 'Voice Call'} • {selectedItem.type.toUpperCase()}
+                </AppText>
+              </View>
+            </View>
+
+            <View style={[styles.modalDetailCard, { backgroundColor: themeColors.surfaceVariant }]}>
+              <View style={styles.detailRow}>
+                <AppText variant="xs" colorKey="textMuted">Date & Time</AppText>
+                <AppText variant="xs" weight="bold">{formatDateSeparator(selectedItem.startedAt)} {formatTime(selectedItem.startedAt)}</AppText>
+              </View>
+              <View style={styles.detailRow}>
+                <AppText variant="xs" colorKey="textMuted">Duration</AppText>
+                <AppText variant="xs" weight="bold">{formatDuration(selectedItem.durationSeconds)}</AppText>
+              </View>
+              <View style={styles.detailRow}>
+                <AppText variant="xs" colorKey="textMuted">Result</AppText>
+                <AppText variant="xs" weight="bold" style={{ color: selectedItem.result === 'completed' ? '#10B981' : '#EF4444' }}>
+                  {selectedItem.result.toUpperCase()}
+                </AppText>
+              </View>
+              {selectedItem.recordingFilePath && (
+                <View style={styles.detailRow}>
+                  <AppText variant="xs" colorKey="textMuted">Call Recording</AppText>
+                  <AppText variant="xs" weight="bold" style={{ color: '#3B82F6' }}>
+                    Available ({selectedItem.recordingFilePath.split('/').pop()})
+                  </AppText>
+                </View>
+              )}
+            </View>
+          </View>
+        </AppModal>
+      )}
+
+      {/* History List */}
+      {history.length === 0 ? (
+        <EmptyState
+          icon="phone"
+          title="No Call History"
+          description="Your direct P2P voice and video calls will be logged here."
+        />
+      ) : (
         <FlatList
           data={history}
           keyExtractor={(item) => item.id}
           refreshing={refreshing}
           onRefresh={loadHistory}
-          showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
-          initialNumToRender={10}
-          maxToRenderPerBatch={10}
-          windowSize={5}
-          removeClippedSubviews={true}
           renderItem={({ item, index }) => (
             <AnimatedHistoryRow
               item={item}
               index={index}
               themeColors={themeColors}
               onCallBack={handleCallBack}
+              onSelectDetails={(it) => setSelectedItem(it)}
             />
           )}
-          ListEmptyComponent={
-            <EmptyState
-              icon="mic"
-              title="No Call History"
-              description="Your voice and video P2P calls will appear here."
-            />
-          }
         />
-      </View>
+      )}
     </View>
   );
 };
@@ -231,37 +271,42 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
     borderBottomWidth: 1,
   },
   backBtn: {
-    padding: spacing.xs,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  content: {
-    flex: 1,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.xs,
+  headerActionBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   listContent: {
-    paddingVertical: spacing.xs,
+    padding: spacing.md,
   },
   historyCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: spacing.sm,
-    borderRadius: radius.md,
+    justifyContent: 'space-between',
+    padding: spacing.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
     marginBottom: spacing.xs,
   },
   cardContent: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
+    marginRight: spacing.sm,
   },
   infoBox: {
-    marginLeft: spacing.sm,
+    marginLeft: spacing.md,
     flex: 1,
   },
   nameTimeRow: {
@@ -272,14 +317,38 @@ const styles = StyleSheet.create({
   subDetailRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 2,
+    marginTop: 3,
+  },
+  recBadgeInline: {
+    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: radius.xs,
+    marginLeft: spacing.xs,
   },
   callIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: spacing.xs,
+  },
+  modalBody: {
+    paddingVertical: spacing.sm,
+  },
+  modalAvatarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  modalDetailCard: {
+    padding: spacing.md,
+    borderRadius: radius.md,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.xs,
   },
 });

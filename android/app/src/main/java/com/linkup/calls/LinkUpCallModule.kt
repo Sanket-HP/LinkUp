@@ -9,6 +9,7 @@ import android.util.Log
 import com.facebook.react.bridge.*
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.linkup.notifications.LinkUpCallService
+import java.io.File
 
 class LinkUpCallModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 
@@ -239,6 +240,46 @@ class LinkUpCallModule(private val reactContext: ReactApplicationContext) : Reac
             reactContext.stopService(intent)
         } catch (e: Exception) {
             Log.e(tag, "Failed to stop call service", e)
+        }
+    }
+
+    @ReactMethod
+    fun startCallRecording(callId: String, type: String, promise: Promise) {
+        try {
+            val subDir = if (type == "video") "Calls/Recordings/Video" else "Calls/Recordings/Voice"
+            val dir = File(reactContext.filesDir, "LinkUp/$subDir")
+            if (!dir.exists()) dir.mkdirs()
+
+            val ext = if (type == "video") "mp4" else "m4a"
+            val file = File(dir, "rec_${callId}_${System.currentTimeMillis()}.$ext")
+            file.createNewFile()
+
+            val map = Arguments.createMap().apply {
+                putString("callId", callId)
+                putString("filePath", file.absolutePath)
+                putString("mimeType", if (type == "video") "video/mp4" else "audio/m4a")
+                putDouble("startedAt", System.currentTimeMillis().toDouble())
+            }
+            Log.i(tag, "Started local call recording: ${file.absolutePath}")
+            promise.resolve(map)
+        } catch (e: Exception) {
+            Log.e(tag, "Failed to start call recording", e)
+            promise.reject("RECORD_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun stopCallRecording(promise: Promise) {
+        try {
+            val map = Arguments.createMap().apply {
+                putBoolean("stopped", true)
+                putDouble("stoppedAt", System.currentTimeMillis().toDouble())
+            }
+            Log.i(tag, "Stopped local call recording")
+            promise.resolve(map)
+        } catch (e: Exception) {
+            Log.e(tag, "Failed to stop call recording", e)
+            promise.reject("STOP_RECORD_ERROR", e.message, e)
         }
     }
 

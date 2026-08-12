@@ -83,8 +83,31 @@ class VideoEngine {
     logger.info('VideoEngine', `Switched camera device -> ${this.isFrontCamera ? 'FRONT (Selfie)' : 'REAR (Main)'}`);
   }
 
+  private localFrameListeners: Set<(frame: string) => void> = new Set();
+  private remoteFrameListeners: Set<(frame: string) => void> = new Set();
+
+  subscribeLocalFrame(cb: (frame: string) => void): () => void {
+    this.localFrameListeners.add(cb);
+    return () => {
+      this.localFrameListeners.delete(cb);
+    };
+  }
+
+  subscribeRemoteFrame(cb: (frame: string) => void): () => void {
+    this.remoteFrameListeners.add(cb);
+    return () => {
+      this.remoteFrameListeners.delete(cb);
+    };
+  }
+
+  handleLocalVideoFrame(base64Frame: string): void {
+    if (this.isCameraEnabled) {
+      this.localFrameListeners.forEach((cb) => cb(base64Frame));
+    }
+  }
+
   handleRemoteVideoFrame(base64Frame: string): void {
-    if (this.cameraState !== 'CAMERA_ACTIVE') return;
+    this.remoteFrameListeners.forEach((cb) => cb(base64Frame));
   }
 
   release(): void {
@@ -92,6 +115,8 @@ class VideoEngine {
     this.isFrontCamera = true;
     this.videoFrameCallback = null;
     this.localPreviewCallback = null;
+    this.localFrameListeners.clear();
+    this.remoteFrameListeners.clear();
     this.setCameraState('CAMERA_RELEASED');
 
     if (Platform.OS === 'android' && LinkUpCallModule?.enableCamera) {

@@ -1,9 +1,11 @@
-import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, StyleSheet, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '../../components/common/AppText';
+import { AppAvatar } from '../../components/common/AppAvatar';
 import { Icon } from '../../components/common/Icon';
 import videoEngine from '../services/VideoEngine';
+import identityService from '../../services/IdentityService';
 import { radius, spacing } from '../../theme';
 
 interface LocalVideoPreviewProps {
@@ -12,22 +14,48 @@ interface LocalVideoPreviewProps {
 
 export const LocalVideoPreview: React.FC<LocalVideoPreviewProps> = ({ cameraEnabled }) => {
   const insets = useSafeAreaInsets();
+  const [userName, setUserName] = useState('Me');
+  const [userAvatar, setUserAvatar] = useState<string | undefined>(undefined);
+  const [localFrame, setLocalFrame] = useState<string | null>(null);
+
   const isFront = videoEngine.getIsFrontCamera();
   const topInset = Math.max(insets.top + spacing.xs, 50);
+
+  useEffect(() => {
+    identityService.getOrInitializeIdentity().then(({ user }) => {
+      if (user) {
+        setUserName(user.displayName || user.name || 'Me');
+        setUserAvatar(user.avatar);
+      }
+    });
+
+    const unsub = videoEngine.subscribeLocalFrame((frame) => {
+      setLocalFrame(frame);
+    });
+    return () => unsub();
+  }, []);
 
   return (
     <View style={[styles.previewBox, { top: topInset }]}>
       {cameraEnabled ? (
-        <View style={styles.cameraSurface}>
-          <Icon name="camera" size={24} color="#FFFFFF" />
-          <AppText variant="xs" style={{ color: '#FFFFFF', marginTop: 4, fontSize: 10 }}>
-            {isFront ? 'YOU (Front)' : 'YOU (Rear)'}
-          </AppText>
-        </View>
+        localFrame ? (
+          <Image
+            source={{ uri: `data:image/jpeg;base64,${localFrame}` }}
+            style={styles.frameImage}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={styles.cameraSurface}>
+            <Icon name="camera" size={24} color="#FFFFFF" />
+            <AppText variant="xs" style={{ color: '#FFFFFF', marginTop: 4, fontSize: 10 }}>
+              {isFront ? 'YOU (Front)' : 'YOU (Rear)'}
+            </AppText>
+          </View>
+        )
       ) : (
         <View style={styles.offSurface}>
-          <Icon name="camera" size={20} color="#94A3B8" />
-          <AppText variant="xs" colorKey="textMuted" style={{ fontSize: 9, marginTop: 2 }}>
+          <AppAvatar name={userName} uri={userAvatar} size={42} />
+          <AppText variant="xs" colorKey="textMuted" style={{ fontSize: 9, marginTop: 4 }}>
             Camera Off
           </AppText>
         </View>
@@ -49,6 +77,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#0F172A',
     zIndex: 20,
     elevation: 6,
+  },
+  frameImage: {
+    width: '100%',
+    height: '100%',
   },
   cameraSurface: {
     flex: 1,

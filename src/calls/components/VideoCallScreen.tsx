@@ -5,6 +5,7 @@ import { AppText } from '../../components/common/AppText';
 import { Icon } from '../../components/common/Icon';
 import { RemoteVideoView } from './RemoteVideoView';
 import { LocalVideoPreview } from './LocalVideoPreview';
+import { ParticipantSelectorModal } from './ParticipantSelectorModal';
 import { useCallStore } from '../store/callStore';
 import callService from '../services/CallService';
 import videoEngine, { CameraState } from '../services/VideoEngine';
@@ -24,11 +25,14 @@ export const VideoCallScreen: React.FC<VideoCallScreenProps> = ({ peerName, peer
   const activeCall = useCallStore((s) => s.activeCall);
 
   const [cameraState, setCameraState] = useState<CameraState>('CAMERA_RELEASED');
+  const [showParticipantModal, setShowParticipantModal] = useState(false);
 
   const muteScale = useRef(new Animated.Value(1)).current;
   const cameraScale = useRef(new Animated.Value(1)).current;
   const switchScale = useRef(new Animated.Value(1)).current;
   const speakerScale = useRef(new Animated.Value(1)).current;
+  const recordScale = useRef(new Animated.Value(1)).current;
+  const addScale = useRef(new Animated.Value(1)).current;
   const endScale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -57,6 +61,8 @@ export const VideoCallScreen: React.FC<VideoCallScreenProps> = ({ peerName, peer
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent>
       <View style={styles.container}>
+        <ParticipantSelectorModal visible={showParticipantModal} onClose={() => setShowParticipantModal(false)} />
+
         {/* Remote Main Video Stream */}
         <RemoteVideoView peerName={peerName} peerAvatar={peerAvatar} isConnected={isConnected} />
 
@@ -71,6 +77,16 @@ export const VideoCallScreen: React.FC<VideoCallScreenProps> = ({ peerName, peer
               {getHeaderStatusLabel()}
             </AppText>
           </View>
+
+          {/* Recording Badge */}
+          {activeCall.isRecording && (
+            <View style={styles.recordingBadge}>
+              <View style={styles.recDot} />
+              <AppText variant="xs" weight="bold" style={{ color: '#EF4444' }}>
+                REC {durationText}
+              </AppText>
+            </View>
+          )}
 
           <AppText
             variant="sm"
@@ -99,7 +115,7 @@ export const VideoCallScreen: React.FC<VideoCallScreenProps> = ({ peerName, peer
               accessibilityLabel={activeCall.muted ? 'Unmute microphone' : 'Mute microphone'}
               style={[styles.actionBtn, activeCall.muted && styles.activeActionBtn]}
             >
-              <Icon name="mic" size={22} color="#FFFFFF" />
+              <Icon name="mic" size={20} color="#FFFFFF" />
             </TouchableOpacity>
           </Animated.View>
 
@@ -117,7 +133,7 @@ export const VideoCallScreen: React.FC<VideoCallScreenProps> = ({ peerName, peer
               accessibilityLabel={activeCall.cameraEnabled ? 'Turn camera off' : 'Turn camera on'}
               style={[styles.actionBtn, !activeCall.cameraEnabled && styles.disabledActionBtn]}
             >
-              <Icon name={activeCall.cameraEnabled ? 'video' : 'video-off'} size={22} color="#FFFFFF" />
+              <Icon name={activeCall.cameraEnabled ? 'video' : 'video-off'} size={20} color="#FFFFFF" />
             </TouchableOpacity>
           </Animated.View>
 
@@ -135,7 +151,7 @@ export const VideoCallScreen: React.FC<VideoCallScreenProps> = ({ peerName, peer
               accessibilityLabel={activeCall.speakerEnabled ? 'Use earpiece' : 'Use speakerphone'}
               style={[styles.actionBtn, activeCall.speakerEnabled && styles.activeActionBtn]}
             >
-              <Icon name="volume-2" size={22} color="#FFFFFF" />
+              <Icon name="volume-2" size={20} color="#FFFFFF" />
             </TouchableOpacity>
           </Animated.View>
 
@@ -153,7 +169,43 @@ export const VideoCallScreen: React.FC<VideoCallScreenProps> = ({ peerName, peer
               accessibilityLabel="Switch camera"
               style={styles.actionBtn}
             >
-              <Icon name="refresh" size={22} color="#FFFFFF" />
+              <Icon name="refresh" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+          </Animated.View>
+
+          {/* Record Control */}
+          <Animated.View style={{ transform: [{ scale: recordScale }] }}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPressIn={() => scalePress(recordScale)}
+              onPressOut={() => scaleRelease(recordScale)}
+              onPress={() => {
+                triggerHaptic('medium');
+                callService.toggleRecording();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={activeCall.isRecording ? 'Stop call recording' : 'Start call recording'}
+              style={[styles.actionBtn, activeCall.isRecording && styles.recordingActionBtn]}
+            >
+              <Icon name="camera" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+          </Animated.View>
+
+          {/* Add Person Control */}
+          <Animated.View style={{ transform: [{ scale: addScale }] }}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPressIn={() => scalePress(addScale)}
+              onPressOut={() => scaleRelease(addScale)}
+              onPress={() => {
+                triggerHaptic('light');
+                setShowParticipantModal(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Add person to call"
+              style={styles.actionBtn}
+            >
+              <Icon name="plus" size={20} color="#FFFFFF" />
             </TouchableOpacity>
           </Animated.View>
 
@@ -171,7 +223,7 @@ export const VideoCallScreen: React.FC<VideoCallScreenProps> = ({ peerName, peer
               accessibilityLabel="End video call"
               style={styles.endCallBtn}
             >
-              <Icon name="phone-off" size={26} color="#FFFFFF" />
+              <Icon name="phone-off" size={24} color="#FFFFFF" />
             </TouchableOpacity>
           </Animated.View>
         </View>
@@ -199,6 +251,23 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignSelf: 'flex-start',
   },
+  recordingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(239, 68, 68, 0.2)',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radius.full,
+    marginTop: 4,
+    alignSelf: 'flex-start',
+  },
+  recDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#EF4444',
+    marginRight: 6,
+  },
   controlsOverlay: {
     position: 'absolute',
     left: 0,
@@ -206,13 +275,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-evenly',
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.xs,
     zIndex: 30,
   },
   actionBtn: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -223,10 +292,13 @@ const styles = StyleSheet.create({
   disabledActionBtn: {
     backgroundColor: '#EF4444',
   },
+  recordingActionBtn: {
+    backgroundColor: '#EF4444',
+  },
   endCallBtn: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     backgroundColor: '#EF4444',
     alignItems: 'center',
     justifyContent: 'center',
