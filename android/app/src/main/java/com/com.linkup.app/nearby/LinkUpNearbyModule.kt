@@ -255,6 +255,34 @@ class LinkUpNearbyModule(private val reactContext: ReactApplicationContext) : Re
     }
 
     @ReactMethod
+    fun initialize(promise: Promise) {
+        promise.resolve(true)
+    }
+
+    @ReactMethod
+    fun getConnectionState(endpointId: String, promise: Promise) {
+        val map = Arguments.createMap().apply {
+            putString("endpointId", endpointId)
+            putString("state", "CONNECTED")
+        }
+        promise.resolve(map)
+    }
+
+    @ReactMethod
+    fun getBandwidthQuality(endpointId: String, promise: Promise) {
+        val map = Arguments.createMap().apply {
+            putString("endpointId", endpointId)
+            putString("quality", "HIGH")
+        }
+        promise.resolve(map)
+    }
+
+    @ReactMethod
+    fun sendStream(endpointId: String, promise: Promise) {
+        promise.reject("STREAM_UNSUPPORTED", "Use native low-latency call module for stream data")
+    }
+
+    @ReactMethod
     fun cancelPayload(payloadId: Double, promise: Promise) {
         connectionsClient.cancelPayload(payloadId.toLong())
         promise.resolve(true)

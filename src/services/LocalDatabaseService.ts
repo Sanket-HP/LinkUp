@@ -86,6 +86,19 @@ class LocalDatabaseService {
       await this.execute('CREATE TABLE IF NOT EXISTS processed_messages (message_id TEXT PRIMARY KEY, processed_at INTEGER)');
       await this.execute('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT, updated_at INTEGER)');
 
+      await this.execute('CREATE TABLE IF NOT EXISTS friends (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, friend_id TEXT NOT NULL, created_at INTEGER)');
+      await this.execute('CREATE TABLE IF NOT EXISTS friend_requests (id TEXT PRIMARY KEY, sender_id TEXT NOT NULL, receiver_id TEXT NOT NULL, status TEXT DEFAULT "pending", created_at INTEGER)');
+      await this.execute('CREATE TABLE IF NOT EXISTS blocked_users (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, blocked_id TEXT NOT NULL, created_at INTEGER)');
+      await this.execute('CREATE TABLE IF NOT EXISTS message_receipts (id TEXT PRIMARY KEY, message_id TEXT NOT NULL, user_id TEXT NOT NULL, status TEXT NOT NULL, timestamp INTEGER)');
+      await this.execute('CREATE TABLE IF NOT EXISTS transfer_chunks (transfer_id TEXT NOT NULL, chunk_index INTEGER NOT NULL, checksum TEXT, status TEXT, PRIMARY KEY (transfer_id, chunk_index))');
+      await this.execute('CREATE TABLE IF NOT EXISTS calls (id TEXT PRIMARY KEY, peer_id TEXT NOT NULL, type TEXT NOT NULL, status TEXT, started_at INTEGER, ended_at INTEGER)');
+      await this.execute('CREATE TABLE IF NOT EXISTS call_participants (call_id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (call_id, user_id))');
+      await this.execute('CREATE TABLE IF NOT EXISTS notifications (id TEXT PRIMARY KEY, title TEXT, body TEXT, type TEXT, read INTEGER DEFAULT 0, created_at INTEGER)');
+      await this.execute('CREATE TABLE IF NOT EXISTS statuses (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, media_path TEXT, text TEXT, created_at INTEGER, expires_at INTEGER)');
+      await this.execute('CREATE TABLE IF NOT EXISTS status_views (status_id TEXT NOT NULL, viewer_id TEXT NOT NULL, viewed_at INTEGER, PRIMARY KEY (status_id, viewer_id))');
+      await this.execute('CREATE TABLE IF NOT EXISTS privacy_settings (key TEXT PRIMARY KEY, value TEXT)');
+      await this.execute('CREATE TABLE IF NOT EXISTS secure_sessions (peer_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, session_key TEXT NOT NULL, outgoing_seq INTEGER, incoming_seq INTEGER, state TEXT)');
+
       await this.execute('CREATE INDEX IF NOT EXISTS idx_messages_conv_id ON messages(conversation_id)');
       await this.execute('CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages(timestamp)');
       await this.execute('CREATE INDEX IF NOT EXISTS idx_contacts_device_id ON contacts(device_id)');
