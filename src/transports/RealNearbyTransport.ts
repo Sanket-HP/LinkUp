@@ -621,13 +621,15 @@ export class RealNearbyTransport implements MessagingTransport {
 
       this.notifyMessageReceived(decryptedMsg);
 
-      // Send MESSAGE_ACK back to sender over native channel
+      const { user } = await identityService.getOrInitializeIdentity();
       const ackPayload: MessageAckPayload = {
         messageId: payload.messageId,
         conversationId: decryptedMsg.conversationId,
-        status: 'delivered',
+        senderId: user.id,
+        receiverId: packet.senderId,
+        status: 'received',
+        timestamp: Date.now(),
       };
-      const { user } = await identityService.getOrInitializeIdentity();
       const ackPacket = createPacket('MESSAGE_ACK', generateId('pkt'), user.id, packet.senderId, ackPayload);
       await this.sendRawPacket(endpointId, ackPacket);
       logger.info('RealTransport', `[ACK] Sent MESSAGE_ACK for messageId=${payload.messageId} to endpoint=${endpointId}`);
@@ -663,13 +665,15 @@ export class RealNearbyTransport implements MessagingTransport {
 
       this.notifyMessageReceived(incomingMsg);
 
-      // Send MESSAGE_ACK back to sender
+      const { user } = await identityService.getOrInitializeIdentity();
       const ackPayload: MessageAckPayload = {
         messageId: payload.messageId,
         conversationId: incomingMsg.conversationId,
-        status: 'delivered',
+        senderId: user.id,
+        receiverId: payload.senderId,
+        status: 'received',
+        timestamp: Date.now(),
       };
-      const { user } = await identityService.getOrInitializeIdentity();
       const ackPacket = createPacket('MESSAGE_ACK', generateId('pkt'), user.id, payload.senderId, ackPayload);
       await this.sendRawPacket(endpointId, ackPacket);
       logger.info('RealTransport', `[ACK] Sent MESSAGE_ACK for unencrypted messageId=${payload.messageId} to endpoint=${endpointId}`);

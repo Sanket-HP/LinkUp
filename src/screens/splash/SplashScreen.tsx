@@ -10,6 +10,8 @@ import { useSettingsStore } from '../../store/settingsStore';
 import { useConversationStore } from '../../store/conversationStore';
 import { useMessageStore } from '../../store/messageStore';
 import storageService from '../../services/StorageService';
+import permissionService from '../../services/PermissionService';
+import appInitializationService from '../../services/AppInitializationService';
 import { BRAND_ASSETS } from '../../constants/assets';
 import { logger } from '../../utils/logger';
 
@@ -54,15 +56,21 @@ export const SplashScreen: React.FC<Props> = ({ navigation }) => {
       await loadConversations();
       await loadMessages();
 
+      const permCheck = await permissionService.checkStartupPermissions();
+
       setTimeout(() => {
         if (navigation && typeof navigation.replace === 'function') {
-          const state = useAppStore.getState();
-          if (!state.onboardingCompleted && !state.hasCompletedOnboarding) {
-            navigation.replace('Onboarding');
-          } else if (!state.setupCompleted) {
-            navigation.replace('ProfileSetup');
+          if (!permCheck.isCriticalGranted) {
+            navigation.replace('PermissionSetup');
           } else {
-            navigation.replace('Main');
+            const state = useAppStore.getState();
+            if (!state.onboardingCompleted && !state.hasCompletedOnboarding) {
+              navigation.replace('Onboarding');
+            } else if (!state.setupCompleted) {
+              navigation.replace('ProfileSetup');
+            } else {
+              navigation.replace('Main');
+            }
           }
         }
       }, 1400);

@@ -77,15 +77,15 @@ export const ScanQRCodeScreen: React.FC<ScanQRCodeScreenProps> = ({ onClose, nav
       const permResult: PermissionResultState = await permissionService.checkCameraPermissionResult();
       setSystemDialogActive(false);
 
-      if (permResult === 'GRANTED') {
+      if (permResult === 'granted') {
         logger.info('QRScanner', 'Camera permission granted');
         setScannerState('CAMERA_READY');
         setTimeout(() => {
           setScannerState('SCANNING');
           logger.info('QRScanner', 'Camera initialized & scanning active');
         }, 300);
-      } else if (permResult === 'NEVER_ASK_AGAIN') {
-        logger.warn('QRScanner', 'Camera permission restricted (NEVER_ASK_AGAIN)');
+      } else if (permResult === 'blocked') {
+        logger.warn('QRScanner', 'Camera permission restricted (blocked)');
         setScannerState('PERMISSION_DENIED');
       } else {
         logger.warn('QRScanner', 'Camera permission denied');

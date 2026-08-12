@@ -33,7 +33,7 @@ interface MessageState {
     senderId: string
   ) => Promise<void>;
   receiveMessage: (message: Message) => void;
-  updateDeliveryStatus: (messageId: string, status: DeliveryStatus) => void;
+  updateDeliveryStatus: (messageId: string, status: DeliveryStatus, extraData?: Partial<Message>) => void;
   updatePayloadProgress: (messageId: string, bytesTransferred: number, totalBytes: number) => void;
   retryMessage: (message: Message) => Promise<void>;
   retrySendMessage: (message: Message) => Promise<void>;
@@ -230,22 +230,41 @@ export const useMessageStore = create<MessageState>((set, get) => ({
     );
   },
 
-  updateDeliveryStatus: (messageId: string, status: DeliveryStatus) => {
-    get().updateMessage(messageId, { status });
+  updateDeliveryStatus: (messageId: string, status: DeliveryStatus, extraData?: Partial<Message>) => {
+    const now = Date.now();
+    const statusUpdates: Partial<Message> = { status, ...extraData };
+    if (status === 'sent') statusUpdates.sentAt = extraData?.sentAt || now;
+    if (status === 'received' || status === 'delivered') {
+      statusUpdates.status = 'received';
+      statusUpdates.receivedAt = extraData?.receivedAt || extraData?.deliveredAt || now;
+      statusUpdates.deliveredAt = statusUpdates.receivedAt;
+    }
+    if (status === 'opened' || status === 'read') {
+      statusUpdates.status = 'opened';
+      statusUpdates.openedAt = extraData?.openedAt || extraData?.readAt || now;
+      statusUpdates.readAt = statusUpdates.openedAt;
+    }
+    if (status === 'failed') {
+      statusUpdates.failedAt = extraData?.failedAt || now;
+    }
+    get().updateMessage(messageId, statusUpdates);
   },
 
   updatePayloadProgress: (messageId: string, bytesTransferred: number, totalBytes: number) => {
     const progress = totalBytes > 0 ? Math.round((bytesTransferred / totalBytes) * 100) : 0;
-    get().updateMessage(messageId, { transferProgress: progress, status: progress >= 100 ? 'delivered' : 'sending' });
+    const isDone = progress >= 100;
+    get().updateDeliveryStatus(messageId, isDone ? 'sent' : 'sending', { transferProgress: progress });
   },
 
   retryMessage: async (message: Message) => {
+    // Preserve exact message ID: failed -> queued -> sending
+    get().updateDeliveryStatus(message.id, 'queued', { failedAt: undefined, deliveryError: undefined });
     get().updateDeliveryStatus(message.id, 'sending');
     try {
-      await messagingService.sendMessage(message.receiverId || message.recipientId || '', message);
-    } catch (error) {
+      await messagingService.sendMessage(message.receiverId || message.recipientId || '', message, message.filePath);
+    } catch (error: any) {
       logger.error('Messages', 'Retry failed:', error);
-      get().updateDeliveryStatus(message.id, 'failed');
+      get().updateDeliveryStatus(message.id, 'failed', { deliveryError: error?.message || 'Retry transmission failed' });
     }
   },
 

@@ -6,6 +6,9 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
+  Image,
+  TextInput,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '../../components/common/AppText';
@@ -16,9 +19,11 @@ import { useSettingsStore } from '../../store/settingsStore';
 import { useAuthStore } from '../../store/authStore';
 import authService, { PasswordStrength } from '../../services/AuthService';
 import { triggerHaptic } from '../../utils/haptics';
+import { BRAND_ASSETS } from '../../constants/assets';
 
 export const RegistrationScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const registerUser = useAuthStore((s) => s.registerUser);
 
   const [displayName, setDisplayName] = useState('');
@@ -84,6 +89,7 @@ export const RegistrationScreen: React.FC = () => {
   };
 
   const topPadding = Math.max(insets.top, 24);
+  const cardMaxWidth = Math.min(width - spacing.lg * 2, 480);
 
   return (
     <KeyboardAvoidingView
@@ -93,21 +99,19 @@ export const RegistrationScreen: React.FC = () => {
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingTop: topPadding }]} showsVerticalScrollIndicator={false}>
         {/* Brand Header */}
         <View style={styles.brandHeader}>
-          <View style={[styles.logoBadge, { backgroundColor: themeColors.primaryContainer }]}>
-            <Icon name="shield" size={32} color={themeColors.primary} />
-          </View>
+          <Image source={BRAND_ASSETS.splashLogo} style={styles.appLogo} resizeMode="contain" />
           <AppText variant="display" weight="bold" style={{ marginTop: spacing.md }}>
             Welcome to LinkUp
           </AppText>
           <AppText variant="sm" colorKey="textSecondary" align="center" style={{ marginTop: spacing.xs, paddingHorizontal: spacing.md }}>
-            Private communication. Directly between your devices over encrypted P2P mesh.
+            Private offline communication. Directly between your devices over encrypted P2P mesh.
           </AppText>
         </View>
 
         {/* Card Form */}
-        <View style={[styles.card, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}>
+        <View style={[styles.card, { backgroundColor: themeColors.surface, borderColor: themeColors.border, maxWidth: cardMaxWidth, width: '100%', alignSelf: 'center' }]}>
           <AppText variant="md" weight="bold" style={{ marginBottom: spacing.md }}>
-            Create Your Local Identity
+            Create Your Identity
           </AppText>
 
           {/* Display Name Input */}
@@ -115,33 +119,17 @@ export const RegistrationScreen: React.FC = () => {
             DISPLAY NAME
           </AppText>
           <View style={[styles.inputBox, { backgroundColor: themeColors.surfaceVariant, borderColor: themeColors.border }]}>
-            <Icon name="contacts" size={18} color={themeColors.textMuted} style={{ marginRight: spacing.xs }} />
-            <AppText
-              variant="md"
-              style={styles.inputText}
-              numberOfLines={1}
-            >
-              {displayName}
-            </AppText>
-
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => {}}
-              style={{ flex: 1 }}
-            >
-              {/* Native TextInput */}
-              <View style={styles.nativeInputWrap}>
-                <React.Fragment>
-                  <TextInputWrapper
-                    value={displayName}
-                    onChangeText={setDisplayName}
-                    placeholder="e.g. Alex Rivera"
-                    textColor={themeColors.text}
-                    placeholderColor={themeColors.textMuted}
-                  />
-                </React.Fragment>
-              </View>
-            </TouchableOpacity>
+            <Icon name="user" size={18} color={themeColors.textMuted} style={{ marginRight: spacing.xs }} />
+            <TextInput
+              value={displayName}
+              onChangeText={setDisplayName}
+              placeholder="e.g. Alex Rivera"
+              placeholderTextColor={themeColors.textMuted}
+              autoCapitalize="words"
+              autoCorrect={false}
+              style={[styles.textInput, { color: themeColors.text }]}
+              accessibilityLabel="Display Name Input"
+            />
           </View>
 
           {/* Password Input */}
@@ -150,20 +138,24 @@ export const RegistrationScreen: React.FC = () => {
           </AppText>
           <View style={[styles.inputBox, { backgroundColor: themeColors.surfaceVariant, borderColor: themeColors.border }]}>
             <Icon name="lock" size={18} color={themeColors.textMuted} style={{ marginRight: spacing.xs }} />
-            <TextInputWrapper
+            <TextInput
               value={password}
               onChangeText={setPassword}
               placeholder="Enter strong password"
+              placeholderTextColor={themeColors.textMuted}
               secureTextEntry={!showPassword}
-              textColor={themeColors.text}
-              placeholderColor={themeColors.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={[styles.textInput, { color: themeColors.text }]}
+              accessibilityLabel="Password Input"
             />
             <TouchableOpacity
               activeOpacity={0.75}
               onPress={() => setShowPassword(!showPassword)}
               style={styles.eyeBtn}
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
             >
-              <Icon name={showPassword ? 'sun' : 'moon'} size={18} color={themeColors.primary} />
+              <Icon name={showPassword ? 'eye-off' : 'eye'} size={18} color={themeColors.primary} />
             </TouchableOpacity>
           </View>
 
@@ -193,20 +185,24 @@ export const RegistrationScreen: React.FC = () => {
           </AppText>
           <View style={[styles.inputBox, { backgroundColor: themeColors.surfaceVariant, borderColor: themeColors.border }]}>
             <Icon name="lock" size={18} color={themeColors.textMuted} style={{ marginRight: spacing.xs }} />
-            <TextInputWrapper
+            <TextInput
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               placeholder="Re-enter password"
+              placeholderTextColor={themeColors.textMuted}
               secureTextEntry={!showConfirmPassword}
-              textColor={themeColors.text}
-              placeholderColor={themeColors.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={[styles.textInput, { color: themeColors.text }]}
+              accessibilityLabel="Confirm Password Input"
             />
             <TouchableOpacity
               activeOpacity={0.75}
               onPress={() => setShowConfirmPassword(!showConfirmPassword)}
               style={styles.eyeBtn}
+              accessibilityLabel={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
             >
-              <Icon name={showConfirmPassword ? 'sun' : 'moon'} size={18} color={themeColors.primary} />
+              <Icon name={showConfirmPassword ? 'eye-off' : 'eye'} size={18} color={themeColors.primary} />
             </TouchableOpacity>
           </View>
 
@@ -221,11 +217,12 @@ export const RegistrationScreen: React.FC = () => {
 
           {/* Submit Button */}
           <AppButton
-            title={isSubmitting ? 'Creating Secure Account...' : 'Create Account & Continue'}
+            title={isSubmitting ? 'Creating Secure Identity...' : 'Create Identity & Continue'}
             onPress={handleRegister}
             disabled={isSubmitting}
             variant="primary"
             style={{ marginTop: spacing.xl }}
+            accessibilityLabel="Create identity button"
           />
         </View>
 
@@ -236,34 +233,6 @@ export const RegistrationScreen: React.FC = () => {
     </KeyboardAvoidingView>
   );
 };
-
-// Inline helper component for clean TextInput rendering
-import { TextInput } from 'react-native';
-
-const TextInputWrapper: React.FC<{
-  value: string;
-  onChangeText: (text: string) => void;
-  placeholder: string;
-  secureTextEntry?: boolean;
-  textColor: string;
-  placeholderColor: string;
-}> = ({ value, onChangeText, placeholder, secureTextEntry, textColor, placeholderColor }) => (
-  <TextInput
-    value={value}
-    onChangeText={onChangeText}
-    placeholder={placeholder}
-    placeholderTextColor={placeholderColor}
-    secureTextEntry={secureTextEntry}
-    autoCapitalize="none"
-    autoCorrect={false}
-    style={{
-      flex: 1,
-      color: textColor,
-      fontSize: 14,
-      paddingVertical: spacing.xs,
-    }}
-  />
-);
 
 const styles = StyleSheet.create({
   container: {
@@ -277,12 +246,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginVertical: spacing.lg,
   },
-  logoBadge: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
+  appLogo: {
+    width: 80,
+    height: 80,
   },
   card: {
     padding: spacing.lg,
@@ -299,13 +265,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     paddingHorizontal: spacing.md,
-    minHeight: 46,
+    minHeight: 48,
   },
-  inputText: {
+  textInput: {
     flex: 1,
-  },
-  nativeInputWrap: {
-    flex: 1,
+    fontSize: 14,
+    paddingVertical: spacing.xs,
   },
   eyeBtn: {
     padding: spacing.xs,
@@ -331,3 +296,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
 });
+

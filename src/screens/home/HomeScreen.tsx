@@ -18,6 +18,7 @@ import { AppText } from '../../components/common/AppText';
 import { AppAvatar } from '../../components/common/AppAvatar';
 import { Icon } from '../../components/common/Icon';
 import { NearbyUserCard } from '../../components/home/NearbyUserCard';
+import { LinkUpMeshMapPreview } from '../../components/home/LinkUpMeshMapPreview';
 import { EmptyState } from '../../components/common/EmptyState';
 import { NearbyPeer, Conversation } from '../../models/types';
 import { colors, radius, spacing } from '../../theme';
@@ -227,15 +228,15 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             activeOpacity={0.75}
             onPress={() => {
               triggerHaptic('light');
-              navigation.navigate('Radar');
+              navigation.navigate('NearbyMap');
             }}
-            accessibilityLabel="LinkUp Radar"
+            accessibilityLabel="Live Map"
             accessibilityRole="button"
             style={[styles.actionCard, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}
           >
-            <Icon name="wifi" size={20} color={themeColors.primary} />
+            <Icon name="map" size={20} color={themeColors.primary} />
             <AppText variant="xs" weight="semiBold" style={{ marginTop: 6 }}>
-              Radar
+              Live Map
             </AppText>
           </TouchableOpacity>
 
@@ -249,7 +250,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             accessibilityRole="button"
             style={[styles.actionCard, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}
           >
-            <Icon name="shield" size={20} color={themeColors.primary} />
+            <Icon name="shield-check" size={20} color={themeColors.primary} />
             <AppText variant="xs" weight="semiBold" style={{ marginTop: 6 }}>
               Trust
             </AppText>
@@ -265,7 +266,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             accessibilityRole="button"
             style={[styles.actionCard, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}
           >
-            <Icon name="messages" size={20} color={themeColors.primary} />
+            <Icon name="users" size={20} color={themeColors.primary} />
             <AppText variant="xs" weight="semiBold" style={{ marginTop: 6 }}>
               Groups
             </AppText>
@@ -299,7 +300,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             accessibilityRole="button"
             style={[styles.actionCard, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}
           >
-            <Icon name="plus" size={20} color={themeColors.primary} />
+            <Icon name="message-plus" size={20} color={themeColors.primary} />
             <AppText variant="xs" weight="semiBold" style={{ marginTop: 6 }}>
               New Msg
             </AppText>
@@ -331,7 +332,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             accessibilityRole="button"
             style={[styles.actionCard, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}
           >
-            <Icon name="camera" size={20} color={themeColors.primary} />
+            <Icon name="qr-code" size={20} color={themeColors.primary} />
             <AppText variant="xs" weight="semiBold" style={{ marginTop: 6 }}>
               Scan QR
             </AppText>
@@ -347,12 +348,19 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             accessibilityRole="button"
             style={[styles.actionCard, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}
           >
-            <Icon name="lock" size={20} color={themeColors.primary} />
+            <Icon name="qr-code" size={20} color={themeColors.primary} />
             <AppText variant="xs" weight="semiBold" style={{ marginTop: 6 }}>
               My QR
             </AppText>
           </TouchableOpacity>
         </View>
+
+        {/* Mini Live P2P Mesh Map Preview */}
+        <LinkUpMeshMapPreview
+          peers={peers}
+          isScanning={isScanning}
+          onOpenLiveMap={() => navigation.navigate('NearbyMap')}
+        />
 
         {/* Discovered Nearby Devices Section */}
         <View style={styles.sectionHeader}>

@@ -6,6 +6,8 @@ export type PacketType =
   | 'ENCRYPTED_MESSAGE'
   | 'MESSAGE'
   | 'MESSAGE_ACK'
+  | 'MESSAGE_OPENED'
+  | 'MESSAGE_OPENED_ACK'
   | 'GROUP_MESSAGE'
   | 'GROUP_MESSAGE_ACK'
   | 'ATTACHMENT_HEADER'
@@ -110,7 +112,25 @@ export interface AttachmentHeaderPayload {
 export interface MessageAckPayload {
   messageId: string;
   conversationId: string;
-  status: 'delivered' | 'read';
+  senderId: string;
+  receiverId: string;
+  status: 'received' | 'opened' | 'delivered' | 'read';
+  timestamp: number;
+  sequenceNumber?: number;
+}
+
+export interface MessageOpenedPayload {
+  messageId: string;
+  conversationId: string;
+  senderId: string;
+  receiverId: string;
+  timestamp: number;
+}
+
+export interface MessageOpenedAckPayload {
+  messageId: string;
+  conversationId: string;
+  timestamp: number;
 }
 
 export interface ReadReceiptPayload {

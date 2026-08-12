@@ -2,6 +2,7 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootStackParamList } from './types';
 import { SplashScreen } from '../screens/splash/SplashScreen';
+import { PermissionSetupScreen } from '../screens/setup/PermissionSetupScreen';
 import { OnboardingScreen } from '../screens/onboarding/OnboardingScreen';
 import { ProfileSetupScreen } from '../screens/profile/ProfileSetupScreen';
 import { MainTabNavigator } from './MainTabNavigator';
@@ -12,6 +13,7 @@ import { PrivacyScreen } from '../screens/privacy/PrivacyScreen';
 import { StorageScreen } from '../screens/storage/StorageScreen';
 import { AboutScreen } from '../screens/about/AboutScreen';
 import { LinkUpRadarScreen } from '../screens/radar/LinkUpRadarScreen';
+import { NearbyMapScreen } from '../screens/map/NearbyMapScreen';
 import { LinkUpTrustScreen } from '../screens/trust/LinkUpTrustScreen';
 import { PendingMessagesScreen } from '../screens/queue/PendingMessagesScreen';
 import { GroupListScreen } from '../screens/groups/GroupListScreen';
@@ -34,6 +36,7 @@ export const RootNavigator: React.FC = () => {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
       <Stack.Screen name="Splash" component={SplashScreen} />
+      <Stack.Screen name="PermissionSetup" component={PermissionSetupScreen} />
       <Stack.Screen name="Onboarding" component={OnboardingScreen} />
       <Stack.Screen name="ProfileSetup" component={ProfileSetupScreen} />
       <Stack.Screen name="Main" component={MainTabNavigator} />
@@ -44,6 +47,7 @@ export const RootNavigator: React.FC = () => {
       <Stack.Screen name="Storage" component={StorageScreen} />
       <Stack.Screen name="About" component={AboutScreen} />
       <Stack.Screen name="Radar" component={LinkUpRadarScreen} />
+      <Stack.Screen name="NearbyMap" component={NearbyMapScreen} />
       <Stack.Screen name="Trust" component={LinkUpTrustScreen} />
       <Stack.Screen name="PendingMessages" component={PendingMessagesScreen} />
       <Stack.Screen name="Groups" component={GroupListScreen} />

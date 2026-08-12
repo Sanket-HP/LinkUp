@@ -5,7 +5,7 @@ import { logger } from '../utils/logger';
 
 export class MessageRepository {
   async saveMessage(msg: Message): Promise<void> {
-    const sql = `INSERT OR REPLACE INTO messages (id, conversation_id, sender_id, receiver_id, group_id, type, text, status, reply_to_message_id, timestamp, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+    const sql = `INSERT OR REPLACE INTO messages (id, conversation_id, sender_id, receiver_id, group_id, type, text, status, reply_to_message_id, timestamp, sent_at, received_at, opened_at, failed_at, delivery_error, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
     const params = [
       msg.id,
       msg.conversationId,
@@ -14,9 +14,14 @@ export class MessageRepository {
       '',
       msg.type || 'text',
       msg.text || msg.content || '',
-      msg.status || 'pending',
+      msg.status || 'queued',
       '',
       msg.timestamp || Date.now(),
+      msg.sentAt || null,
+      msg.receivedAt || msg.deliveredAt || null,
+      msg.openedAt || msg.readAt || null,
+      msg.failedAt || null,
+      msg.deliveryError || null,
       Date.now(),
       Date.now(),
     ];
@@ -62,8 +67,16 @@ export class MessageRepository {
       const receiverId = isArr ? row[3] : row.receiver_id || row.receiverId || row[3];
       const type = isArr ? row[5] : row.type || 'text';
       const text = isArr ? row[6] : row.text || row.content || '';
-      const status = isArr ? row[7] : row.status || 'sent';
+      let rawStatus = isArr ? row[7] : row.status || 'sent';
+      if (rawStatus === 'delivered') rawStatus = 'received';
+      if (rawStatus === 'read') rawStatus = 'opened';
+
       const timestamp = isArr ? row[9] : row.timestamp || Date.now();
+      const sentAt = isArr ? row[10] : row.sent_at;
+      const receivedAt = isArr ? row[11] : row.received_at;
+      const openedAt = isArr ? row[12] : row.opened_at;
+      const failedAt = isArr ? row[13] : row.failed_at;
+      const deliveryError = isArr ? row[14] : row.delivery_error;
 
       const msg: Message = {
         id: msgId,
@@ -74,8 +87,13 @@ export class MessageRepository {
         type,
         text,
         content: text,
-        status,
+        status: rawStatus,
         timestamp: Number(timestamp),
+        sentAt: sentAt ? Number(sentAt) : undefined,
+        receivedAt: receivedAt ? Number(receivedAt) : undefined,
+        openedAt: openedAt ? Number(openedAt) : undefined,
+        failedAt: failedAt ? Number(failedAt) : undefined,
+        deliveryError,
         isOutgoing: Boolean(senderId === 'user_current' || senderId === 'usr_current' || senderId === 'usr_persist_99'),
       };
 

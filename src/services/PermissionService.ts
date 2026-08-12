@@ -1,179 +1,250 @@
-import { PermissionsAndroid, Platform, Linking } from 'react-native';
+import { Platform, PermissionsAndroid, Permission, Linking } from 'react-native';
 import { logger } from '../utils/logger';
 
-export interface PermissionStatusResult {
-  granted: boolean;
-  missingPermissions: string[];
+export type PermissionStatus = 'granted' | 'denied' | 'blocked' | 'unavailable';
+export type PermissionResultState = PermissionStatus;
+
+export interface PermissionGroupStatus {
+  nearby: PermissionStatus;
+  media: PermissionStatus;
+  camera: PermissionStatus;
+  microphone: PermissionStatus;
+  notifications: PermissionStatus;
 }
 
-export type PermissionResultState = 'GRANTED' | 'DENIED' | 'NEVER_ASK_AGAIN';
+export interface PermissionCheckResult {
+  status: PermissionGroupStatus;
+  isAllGranted: boolean;
+  isCriticalGranted: boolean; // Nearby + Media + Camera
+}
 
 class PermissionService {
-  async openSettings(): Promise<void> {
+  private getAndroidApiVersion(): number {
+    if (Platform.OS !== 'android') return 0;
+    return typeof Platform.Version === 'number'
+      ? Platform.Version
+      : parseInt(String(Platform.Version), 10) || 0;
+  }
+
+  private getNearbyPermissionsForVersion(apiLevel: number): Permission[] {
+    if (apiLevel >= 33) {
+      return [
+        'android.permission.BLUETOOTH_SCAN' as Permission,
+        'android.permission.BLUETOOTH_CONNECT' as Permission,
+        'android.permission.BLUETOOTH_ADVERTISE' as Permission,
+        'android.permission.NEARBY_WIFI_DEVICES' as Permission,
+        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+      ];
+    } else if (apiLevel >= 31) {
+      return [
+        'android.permission.BLUETOOTH_SCAN' as Permission,
+        'android.permission.BLUETOOTH_CONNECT' as Permission,
+        'android.permission.BLUETOOTH_ADVERTISE' as Permission,
+        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+      ];
+    } else {
+      return [
+        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+        PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
+      ];
+    }
+  }
+
+  private getMediaPermissionsForVersion(apiLevel: number): Permission[] {
+    if (apiLevel >= 33) {
+      return [
+        'android.permission.READ_MEDIA_IMAGES' as Permission,
+        'android.permission.READ_MEDIA_VIDEO' as Permission,
+        'android.permission.READ_MEDIA_AUDIO' as Permission,
+      ];
+    } else {
+      const perms: Permission[] = [PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE];
+      if (apiLevel <= 28) {
+        perms.push(PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE);
+      }
+      return perms;
+    }
+  }
+
+  private mapGrantResult(granted: boolean, neverAskAgain?: boolean): PermissionStatus {
+    if (granted) return 'granted';
+    if (neverAskAgain) return 'blocked';
+    return 'denied';
+  }
+
+  async checkPermissionList(permissions: Permission[]): Promise<PermissionStatus> {
+    if (Platform.OS !== 'android') return 'granted';
+    if (!permissions || permissions.length === 0) return 'granted';
+
+    try {
+      let allGranted = true;
+      for (const perm of permissions) {
+        const isGranted = await PermissionsAndroid.check(perm);
+        if (!isGranted) {
+          allGranted = false;
+          break;
+        }
+      }
+      return allGranted ? 'granted' : 'denied';
+    } catch (err) {
+      logger.warn('PermissionService', 'Error checking permission list:', err);
+      return 'unavailable';
+    }
+  }
+
+  async requestPermissionList(permissions: Permission[]): Promise<PermissionStatus> {
+    if (Platform.OS !== 'android') return 'granted';
+    if (!permissions || permissions.length === 0) return 'granted';
+
+    try {
+      const results = await PermissionsAndroid.requestMultiple(permissions);
+      let allGranted = true;
+      let anyBlocked = false;
+
+      Object.keys(results).forEach((key) => {
+        const res = results[key as Permission];
+        if (res === PermissionsAndroid.RESULTS.GRANTED) {
+          // Granted
+        } else if (res === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+          allGranted = false;
+          anyBlocked = true;
+        } else {
+          allGranted = false;
+        }
+      });
+
+      if (allGranted) return 'granted';
+      if (anyBlocked) return 'blocked';
+      return 'denied';
+    } catch (err) {
+      logger.error('PermissionService', 'Error requesting permissions:', err);
+      return 'unavailable';
+    }
+  }
+
+  async checkStartupPermissions(): Promise<PermissionCheckResult> {
+    if (Platform.OS !== 'android') {
+      const dummyStatus: PermissionGroupStatus = {
+        nearby: 'granted',
+        media: 'granted',
+        camera: 'granted',
+        microphone: 'granted',
+        notifications: 'granted',
+      };
+      return { status: dummyStatus, isAllGranted: true, isCriticalGranted: true };
+    }
+
+    const apiLevel = this.getAndroidApiVersion();
+
+    const nearbyStatus = await this.checkPermissionList(this.getNearbyPermissionsForVersion(apiLevel));
+    const mediaStatus = await this.checkPermissionList(this.getMediaPermissionsForVersion(apiLevel));
+    const cameraStatus = await this.checkPermissionList([PermissionsAndroid.PERMISSIONS.CAMERA]);
+    const micStatus = await this.checkPermissionList([PermissionsAndroid.PERMISSIONS.RECORD_AUDIO]);
+
+    let notificationStatus: PermissionStatus = 'granted';
+    if (apiLevel >= 33) {
+      notificationStatus = await this.checkPermissionList(['android.permission.POST_NOTIFICATIONS' as Permission]);
+    }
+
+    const status: PermissionGroupStatus = {
+      nearby: nearbyStatus,
+      media: mediaStatus,
+      camera: cameraStatus,
+      microphone: micStatus,
+      notifications: notificationStatus,
+    };
+
+    const isCriticalGranted = nearbyStatus === 'granted' && mediaStatus === 'granted';
+    const isAllGranted =
+      nearbyStatus === 'granted' &&
+      mediaStatus === 'granted' &&
+      cameraStatus === 'granted' &&
+      micStatus === 'granted' &&
+      (apiLevel < 33 || notificationStatus === 'granted');
+
+    return { status, isAllGranted, isCriticalGranted };
+  }
+
+  async requestStartupPermissions(): Promise<PermissionCheckResult> {
+    if (Platform.OS !== 'android') {
+      return this.checkStartupPermissions();
+    }
+
+    const apiLevel = this.getAndroidApiVersion();
+
+    logger.info('PermissionService', `Requesting startup permissions for Android API ${apiLevel}`);
+
+    // Request Nearby & Media first (critical for offline P2P and files)
+    const nearbyStatus = await this.requestPermissionList(this.getNearbyPermissionsForVersion(apiLevel));
+    const mediaStatus = await this.requestPermissionList(this.getMediaPermissionsForVersion(apiLevel));
+    const cameraStatus = await this.requestPermissionList([PermissionsAndroid.PERMISSIONS.CAMERA]);
+    const micStatus = await this.requestPermissionList([PermissionsAndroid.PERMISSIONS.RECORD_AUDIO]);
+
+    let notificationStatus: PermissionStatus = 'granted';
+    if (apiLevel >= 33) {
+      notificationStatus = await this.requestPermissionList(['android.permission.POST_NOTIFICATIONS' as Permission]);
+    }
+
+    const status: PermissionGroupStatus = {
+      nearby: nearbyStatus,
+      media: mediaStatus,
+      camera: cameraStatus,
+      microphone: micStatus,
+      notifications: notificationStatus,
+    };
+
+    const isCriticalGranted = nearbyStatus === 'granted' && mediaStatus === 'granted';
+    const isAllGranted =
+      nearbyStatus === 'granted' &&
+      mediaStatus === 'granted' &&
+      cameraStatus === 'granted' &&
+      micStatus === 'granted' &&
+      (apiLevel < 33 || notificationStatus === 'granted');
+
+    return { status, isAllGranted, isCriticalGranted };
+  }
+
+  async openAppSettings(): Promise<void> {
     try {
       await Linking.openSettings();
     } catch (err) {
-      logger.error('Permissions', 'Failed to open application settings:', err);
+      logger.error('PermissionService', 'Failed to open application settings:', err);
     }
   }
 
-  async checkCameraPermissionResult(): Promise<PermissionResultState> {
-    if (Platform.OS !== 'android') return 'GRANTED';
-    try {
-      const hasPermission = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.CAMERA);
-      if (hasPermission) return 'GRANTED';
+  async openSettings(): Promise<void> {
+    return this.openAppSettings();
+  }
 
-      const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA, {
-        title: 'Camera Permission Required',
-        message: 'LinkUp needs access to your camera for QR scanning and video calling.',
-        buttonPositive: 'Grant',
-        buttonNegative: 'Cancel',
-      });
-      if (result === PermissionsAndroid.RESULTS.GRANTED) return 'GRANTED';
-      if (result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) return 'NEVER_ASK_AGAIN';
-      return 'DENIED';
-    } catch (err) {
-      logger.error('Permissions', 'Error requesting camera permission:', err);
-      return 'DENIED';
-    }
+  async checkCameraPermissionResult(): Promise<PermissionStatus> {
+    return this.checkPermissionList([PermissionsAndroid.PERMISSIONS.CAMERA]);
   }
 
   async requestCameraPermission(): Promise<boolean> {
-    const res = await this.checkCameraPermissionResult();
-    return res === 'GRANTED';
+    const res = await this.requestPermissionList([PermissionsAndroid.PERMISSIONS.CAMERA]);
+    return res === 'granted';
   }
 
   async requestMicrophonePermission(): Promise<boolean> {
-    if (Platform.OS !== 'android') return true;
-    try {
-      const hasPermission = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
-      if (hasPermission) return true;
-
-      const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO, {
-        title: 'Microphone Permission Required',
-        message: 'LinkUp needs access to your microphone for voice messaging and audio/video calling.',
-        buttonPositive: 'Grant',
-        buttonNegative: 'Cancel',
-      });
-      const granted = result === PermissionsAndroid.RESULTS.GRANTED;
-      logger.info('Permissions', `Microphone permission request: ${granted ? 'GRANTED' : 'DENIED'}`);
-      return granted;
-    } catch (err) {
-      logger.error('Permissions', 'Error requesting microphone permission:', err);
-      return false;
-    }
+    const res = await this.requestPermissionList([PermissionsAndroid.PERMISSIONS.RECORD_AUDIO]);
+    return res === 'granted';
   }
 
   async requestMediaPermission(): Promise<boolean> {
-    if (Platform.OS !== 'android') return true;
-    const apiLevel = Platform.Version as number;
-
-    try {
-      if (apiLevel >= 33) {
-        const perms = [
-          PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES,
-          PermissionsAndroid.PERMISSIONS.READ_MEDIA_VIDEO,
-          PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO,
-        ];
-        const results = await PermissionsAndroid.requestMultiple(perms as any);
-        const granted = Object.values(results).some((val) => val === PermissionsAndroid.RESULTS.GRANTED);
-        logger.info('Permissions', `Media permissions (Android 13+): ${granted ? 'GRANTED' : 'DENIED'}`);
-        return granted;
-      } else {
-        const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE);
-        const granted = result === PermissionsAndroid.RESULTS.GRANTED;
-        logger.info('Permissions', `Media storage permission: ${granted ? 'GRANTED' : 'DENIED'}`);
-        return granted;
-      }
-    } catch (err) {
-      logger.error('Permissions', 'Error requesting media permission:', err);
-      return false;
-    }
+    const res = await this.requestPermissionList(this.getMediaPermissionsForVersion(this.getAndroidApiVersion()));
+    return res === 'granted';
   }
 
   async requestNotificationPermission(): Promise<boolean> {
-    if (Platform.OS !== 'android') return true;
-    const apiLevel = Platform.Version as number;
+    const apiLevel = this.getAndroidApiVersion();
     if (apiLevel < 33) return true;
-
-    try {
-      const hasPermission = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
-      if (hasPermission) return true;
-
-      const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
-      const granted = result === PermissionsAndroid.RESULTS.GRANTED;
-      logger.info('Permissions', `Notification permission: ${granted ? 'GRANTED' : 'DENIED'}`);
-      return granted;
-    } catch (err) {
-      logger.error('Permissions', 'Error requesting notification permission:', err);
-      return false;
-    }
-  }
-
-  async checkNearbyPermissions(): Promise<PermissionStatusResult> {
-    if (Platform.OS !== 'android') {
-      return { granted: true, missingPermissions: [] };
-    }
-
-    const apiLevel = Platform.Version as number;
-    const permissionsToCheck: string[] = [];
-
-    if (apiLevel >= 33) {
-      permissionsToCheck.push(
-        PermissionsAndroid.PERMISSIONS.NEARBY_WIFI_DEVICES,
-        PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-        PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-        PermissionsAndroid.PERMISSIONS.BLUETOOTH_ADVERTISE
-      );
-    } else if (apiLevel >= 31) {
-      permissionsToCheck.push(
-        PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-        PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-        PermissionsAndroid.PERMISSIONS.BLUETOOTH_ADVERTISE,
-        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
-      );
-    } else {
-      permissionsToCheck.push(
-        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-        PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION
-      );
-    }
-
-    const missing: string[] = [];
-    for (const perm of permissionsToCheck) {
-      const hasPerm = await PermissionsAndroid.check(perm as any);
-      if (!hasPerm) {
-        missing.push(perm);
-      }
-    }
-
-    const granted = missing.length === 0;
-    logger.info('Permissions', `Checked nearby permissions: ${granted ? 'GRANTED' : 'MISSING (' + missing.length + ')'}`);
-    return { granted, missingPermissions: missing };
+    const res = await this.requestPermissionList(['android.permission.POST_NOTIFICATIONS' as Permission]);
+    return res === 'granted';
   }
 
   async requestNearbyPermissions(): Promise<boolean> {
-    if (Platform.OS !== 'android') {
-      return true;
-    }
-
-    const { granted, missingPermissions } = await this.checkNearbyPermissions();
-    if (granted) return true;
-
-    try {
-      logger.info('Permissions', `Requesting permissions: ${missingPermissions.join(', ')}`);
-      const results = await PermissionsAndroid.requestMultiple(missingPermissions as any);
-
-      const allGranted = Object.values(results).every(
-        (val) => val === PermissionsAndroid.RESULTS.GRANTED
-      );
-
-      logger.info('Permissions', `Permission request result: ${allGranted ? 'ALL GRANTED' : 'SOME DENIED'}`);
-      return allGranted;
-    } catch (error) {
-      logger.error('Permissions', 'Error requesting permissions:', error);
-      return false;
-    }
+    const res = await this.requestPermissionList(this.getNearbyPermissionsForVersion(this.getAndroidApiVersion()));
+    return res === 'granted';
   }
 }
 

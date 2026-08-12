@@ -88,6 +88,13 @@ class LocalDatabaseService {
 
       await this.execute('CREATE TABLE IF NOT EXISTS friends (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, friend_id TEXT NOT NULL, created_at INTEGER)');
       await this.execute('CREATE TABLE IF NOT EXISTS friend_requests (id TEXT PRIMARY KEY, sender_id TEXT NOT NULL, receiver_id TEXT NOT NULL, status TEXT DEFAULT "pending", created_at INTEGER)');
+
+      // Column migrations for message delivery timestamps & errors
+      try { await this.execute('ALTER TABLE messages ADD COLUMN sent_at INTEGER'); } catch (e) {}
+      try { await this.execute('ALTER TABLE messages ADD COLUMN received_at INTEGER'); } catch (e) {}
+      try { await this.execute('ALTER TABLE messages ADD COLUMN opened_at INTEGER'); } catch (e) {}
+      try { await this.execute('ALTER TABLE messages ADD COLUMN failed_at INTEGER'); } catch (e) {}
+      try { await this.execute('ALTER TABLE messages ADD COLUMN delivery_error TEXT'); } catch (e) {}
       await this.execute('CREATE TABLE IF NOT EXISTS blocked_users (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, blocked_id TEXT NOT NULL, created_at INTEGER)');
       await this.execute('CREATE TABLE IF NOT EXISTS message_receipts (id TEXT PRIMARY KEY, message_id TEXT NOT NULL, user_id TEXT NOT NULL, status TEXT NOT NULL, timestamp INTEGER)');
       await this.execute('CREATE TABLE IF NOT EXISTS transfer_chunks (transfer_id TEXT NOT NULL, chunk_index INTEGER NOT NULL, checksum TEXT, status TEXT, PRIMARY KEY (transfer_id, chunk_index))');

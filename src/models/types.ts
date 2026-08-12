@@ -2,9 +2,9 @@ export type ConnectionStatus = 'connected' | 'connecting' | 'disconnected' | 'ne
 
 export type SignalStrength = 'excellent' | 'good' | 'fair' | 'weak';
 
-export type DeliveryStatus = 'queued' | 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
+export type DeliveryStatus = 'queued' | 'sending' | 'sent' | 'received' | 'opened' | 'delivered' | 'read' | 'failed';
 
-export type MessageType = 'text' | 'image' | 'file' | 'voice' | 'audio' | 'location' | 'system';
+export type MessageType = 'text' | 'image' | 'video' | 'file' | 'voice' | 'audio' | 'location' | 'system';
 
 export interface MessageRoutingMetadata {
   originDeviceId: string;
@@ -67,6 +67,10 @@ export interface NearbyPeer {
   userId?: string;
   discoveredAt?: number;
   updatedAt?: number;
+  latitude?: number;
+  longitude?: number;
+  locationAccuracy?: number;
+  locationTimestamp?: number;
 }
 
 export interface Message {
@@ -90,8 +94,13 @@ export interface Message {
   isOutgoing: boolean;
   retryCount?: number;
   lastAttemptAt?: number;
+  sentAt?: number;
+  receivedAt?: number;
+  openedAt?: number;
   deliveredAt?: number;
   readAt?: number;
+  failedAt?: number;
+  deliveryError?: string;
   expiresAt?: number;
   sequenceNumber?: number;
   routingMetadata?: MessageRoutingMetadata;

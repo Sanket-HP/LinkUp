@@ -1,7 +1,12 @@
 package com.linkup.storage
 
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.os.StatFs
+import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.BaseActivityEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -9,7 +14,32 @@ import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.WritableMap
 import java.io.File
 
-class LinkUpStorageModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
+class LinkUpStorageModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
+
+    private var pendingPickerPromise: Promise? = null
+    private var pendingPickerType: String = "file"
+    private val PICK_FILE_REQUEST_CODE = 48291
+
+    private val activityEventListener: ActivityEventListener = object : BaseActivityEventListener() {
+        override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
+            if (requestCode == PICK_FILE_REQUEST_CODE) {
+                val promise = pendingPickerPromise
+                pendingPickerPromise = null
+                if (promise != null) {
+                    if (resultCode == Activity.RESULT_OK && data?.data != null) {
+                        val uri = data.data!!
+                        processUriAndResolve(uri, pendingPickerType, promise)
+                    } else {
+                        promise.reject("PICKER_CANCELLED", "User cancelled file picker")
+                    }
+                }
+            }
+        }
+    }
+
+    init {
+        reactContext.addActivityEventListener(activityEventListener)
+    }
 
     override fun getName(): String {
         return "LinkUpStorageModule"
@@ -191,6 +221,137 @@ class LinkUpStorageModule(reactContext: ReactApplicationContext) : ReactContextB
             promise.resolve(map)
         } catch (e: Exception) {
             promise.reject("STORAGE_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun copyContentUriToCache(uriString: String, type: String, promise: Promise) {
+        try {
+            val context = reactApplicationContext
+            val uri = android.net.Uri.parse(uriString)
+
+            var fileName = "file_" + System.currentTimeMillis()
+            var fileSize = 0L
+            var mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
+
+            if (uri.scheme == "content") {
+                context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                        val sizeIndex = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                        if (nameIndex != -1) {
+                            val name = cursor.getString(nameIndex)
+                            if (!name.isNullOrEmpty()) fileName = name
+                        }
+                        if (sizeIndex != -1 && !cursor.isNull(sizeIndex)) {
+                            fileSize = cursor.getLong(sizeIndex)
+                        }
+                    }
+                }
+            } else if (uri.scheme == "file") {
+                val f = File(uri.path ?: "")
+                if (f.exists()) {
+                    fileName = f.name
+                    fileSize = f.length()
+                }
+            }
+
+            val subDir = when (type) {
+                "image" -> "media/images"
+                "video" -> "media/videos"
+                "audio" -> "media/audio"
+                else -> "media/documents"
+            }
+
+            val targetDir = File(context.filesDir, "LinkUp/$subDir")
+            if (!targetDir.exists()) targetDir.mkdirs()
+
+            val targetFile = File(targetDir, fileName)
+            context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                java.io.FileOutputStream(targetFile).use { outputStream ->
+                    inputStream.copyTo(outputStream)
+                }
+            }
+
+            if (fileSize == 0L && targetFile.exists()) {
+                fileSize = targetFile.length()
+            }
+
+            val resultMap: WritableMap = Arguments.createMap().apply {
+                putString("filePath", targetFile.absolutePath)
+                putString("fileName", fileName)
+                putDouble("fileSize", fileSize.toDouble())
+                putString("mimeType", mimeType)
+                putString("uri", android.net.Uri.fromFile(targetFile).toString())
+            }
+            promise.resolve(resultMap)
+        } catch (e: Exception) {
+            promise.reject("COPY_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun calculateSha256(filePath: String, promise: Promise) {
+        try {
+            val file = File(filePath)
+            if (!file.exists()) {
+                promise.reject("FILE_NOT_FOUND", "File does not exist: $filePath")
+                return
+            }
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { inputStream ->
+                val buffer = ByteArray(8192)
+                var bytesRead: Int
+                while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                    digest.update(buffer, 0, bytesRead)
+                }
+            }
+            val hashBytes = digest.digest()
+            val hexString = hashBytes.joinToString("") { "%02x".format(it) }
+            promise.resolve(hexString)
+        } catch (e: Exception) {
+            promise.reject("HASH_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun launchMediaPicker(type: String, promise: Promise) {
+        val currentAct = reactApplicationContext.currentActivity
+        if (currentAct == null) {
+            promise.reject("NO_ACTIVITY", "Current activity unavailable for media picker")
+            return
+        }
+
+        pendingPickerPromise = promise
+        pendingPickerType = type
+
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            val mime = when (type) {
+                "image" -> "image/*"
+                "video" -> "video/*"
+                "audio" -> "audio/*"
+                else -> "*/*"
+            }
+            setType(mime)
+            addCategory(Intent.CATEGORY_OPENABLE)
+        }
+
+        try {
+            currentAct.startActivityForResult(
+                Intent.createChooser(intent, "Select Attachment"),
+                PICK_FILE_REQUEST_CODE
+            )
+        } catch (e: Exception) {
+            pendingPickerPromise = null
+            promise.reject("PICKER_ERROR", e.message, e)
+        }
+    }
+
+    private fun processUriAndResolve(uri: Uri, type: String, promise: Promise) {
+        try {
+            copyContentUriToCache(uri.toString(), type, promise)
+        } catch (e: Exception) {
+            promise.reject("PROCESS_URI_ERROR", e.message, e)
         }
     }
 }

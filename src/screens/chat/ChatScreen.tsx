@@ -20,12 +20,14 @@ import { AppModal } from '../../components/common/AppModal';
 import { AppButton } from '../../components/common/AppButton';
 import { Icon } from '../../components/common/Icon';
 import { MessageBubble } from '../../components/chat/MessageBubble';
+import { MessageDeliveryDetails } from '../../components/chat/MessageDeliveryDetails';
 import { ChatComposer } from '../../components/chat/ChatComposer';
 import { AttachmentBottomSheet } from '../../components/chat/AttachmentBottomSheet';
 import { VoiceRecorderModal } from '../../components/chat/VoiceRecorderModal';
 import { Message } from '../../models/types';
 import { colors, radius, spacing } from '../../theme';
 import { useMessageStore } from '../../store/messageStore';
+import messagingService from '../../services/MessagingService';
 import { useConversationStore } from '../../store/conversationStore';
 import { useUserStore } from '../../store/userStore';
 import { useSettingsStore } from '../../store/settingsStore';
@@ -62,6 +64,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
   const [showAttachmentSheet, setShowAttachmentSheet] = useState(false);
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
   const [selectedMessageInfo, setSelectedMessageInfo] = useState<Message | null>(null);
+  const [detailsMessage, setDetailsMessage] = useState<Message | null>(null);
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<FilterType>('all');
@@ -77,6 +80,19 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
   const themeColors = isDark ? colors.dark : colors.light;
 
   const currentMessages = messagesMap[conversationId] || [];
+
+  // Transmit MESSAGE_OPENED read receipts for unread incoming messages when chat opens
+  useEffect(() => {
+    const unreadIncoming = currentMessages.filter(
+      (m) => !m.isOutgoing && !m.openedAt && !m.readAt && m.status !== 'opened'
+    );
+
+    unreadIncoming.forEach((msg) => {
+      const now = Date.now();
+      useMessageStore.getState().updateDeliveryStatus(msg.id, 'opened', { openedAt: now, readAt: now });
+      messagingService.sendReadReceipt(peer.id, msg.id, conversationId);
+    });
+  }, [currentMessages.length, conversationId]);
 
   // Derive fingerprint strictly from peer's actual public key
   const peerFingerprint = peer.publicKey
@@ -179,7 +195,11 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
 
   const handleLongPressMessage = (msg: Message) => {
     triggerHaptic('medium');
-    setSelectedMessageInfo(msg);
+    if (msg.isOutgoing) {
+      setDetailsMessage(msg);
+    } else {
+      setSelectedMessageInfo(msg);
+    }
   };
 
   const handleDeleteMessage = (msg: Message) => {
@@ -613,6 +633,14 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
           />
         </View>
       </AppModal>
+
+      {/* Message Delivery Details Bottom Sheet */}
+      <MessageDeliveryDetails
+        visible={!!detailsMessage}
+        message={detailsMessage}
+        onClose={() => setDetailsMessage(null)}
+        onRetry={handleRetry}
+      />
     </KeyboardAvoidingView>
   );
 };

@@ -7,11 +7,15 @@ import secureMessagingService from './SecureMessagingService';
 import trustService from './TrustService';
 import storageService from './StorageService';
 import syncService from './SyncService';
+import identityService from './IdentityService';
 import callService from '../calls/services/CallService';
+import { createPacket } from '../transports/protocol';
+import { generateId } from '../utils/idGenerator';
 import { logger } from '../utils/logger';
 
 class MessagingService {
   private transport: MessagingTransport;
+  private onMessageReceivedCallback: ((message: Message) => void) | null = null;
 
   constructor(transport?: MessagingTransport) {
     this.transport = transport || realNearbyTransport;
@@ -34,6 +38,7 @@ class MessagingService {
     onDeliveryStatusUpdate?: (messageId: string, status: DeliveryStatus) => void,
     onPayloadProgress?: (messageId: string, bytesTransferred: number, totalBytes: number) => void
   ): Promise<void> {
+    this.onMessageReceivedCallback = onMessageReceived;
     logger.info('MessagingService', '[CONNECTION] Initializing production messaging service with persistent SQLite delivery queue & RealNearbyTransport');
     try {
       await messageQueue.loadPersistedQueue();
@@ -44,12 +49,28 @@ class MessagingService {
     }
 
     this.transport.onMessageReceived(async (msg) => {
-      // Filter out system control packets (SYNC_REQUEST, READ_RECEIPT) from standard chat render
+      // Filter out system control packets (SYNC_REQUEST, MESSAGE_ACK, MESSAGE_OPENED) from standard chat render
       if (msg.text?.startsWith('{"version":') || msg.content?.startsWith('{"version":')) {
         try {
           const packet = JSON.parse(msg.text || msg.content || '{}');
-          if (packet.type === 'SYNC_REQUEST') {
+          if (packet.type === 'MESSAGE_ACK') {
+            const ackPayload = JSON.parse(packet.payload);
+            const ackStatus = ackPayload.status === 'delivered' ? 'received' : ackPayload.status;
+            logger.info('MessagingService', `[ACK] Received MESSAGE_ACK for message ${ackPayload.messageId} -> ${ackStatus}`);
+            if (onDeliveryStatusUpdate) {
+              onDeliveryStatusUpdate(ackPayload.messageId, ackStatus);
+            }
+            return;
+          } else if (packet.type === 'MESSAGE_OPENED') {
+            const openedPayload = JSON.parse(packet.payload);
+            logger.info('MessagingService', `[OPENED] Received MESSAGE_OPENED for message ${openedPayload.messageId}`);
+            if (onDeliveryStatusUpdate) {
+              onDeliveryStatusUpdate(openedPayload.messageId, 'opened');
+            }
+            return;
+          } else if (packet.type === 'SYNC_REQUEST') {
             syncService.handleSyncRequest(msg.senderId, JSON.parse(packet.payload));
+            return;
           } else if (packet.type === 'MESSAGE_BATCH') {
             syncService.handleMessageBatch(msg.senderId, JSON.parse(packet.payload)).then((list) => {
               list.forEach(async (m) => {
@@ -57,6 +78,7 @@ class MessagingService {
                 onMessageReceived(m);
               });
             });
+            return;
           } else if (packet.payload?.callSignalType) {
             const signalType = packet.payload.callSignalType;
             const payload = packet.payload.payload;
@@ -74,15 +96,52 @@ class MessagingService {
             } else if (signalType === 'CALL_END') {
               callService.handleCallEnded(msg.senderId, payload.callId, payload.durationSeconds);
             }
+            return;
           }
-          return;
         } catch (e) {
           // Normal chat message
         }
       }
 
-      await storageService.saveMessage(msg);
-      onMessageReceived(msg);
+      // Incoming Chat Message handling
+      const now = Date.now();
+      const incomingMsg: Message = {
+        ...msg,
+        status: 'received',
+        receivedAt: now,
+        deliveredAt: now,
+      };
+
+      await storageService.saveMessage(incomingMsg);
+      onMessageReceived(incomingMsg);
+
+      // Transmit MESSAGE_ACK back to sender confirming AEAD decryption & local persistence
+      try {
+        const { user } = await identityService.getOrInitializeIdentity();
+        const ackPacket = createPacket('MESSAGE_ACK', generateId('ack'), user.id, msg.senderId, {
+          messageId: msg.id,
+          conversationId: msg.conversationId,
+          senderId: user.id,
+          receiverId: msg.senderId,
+          status: 'received',
+          timestamp: now,
+        });
+
+        await this.transport.sendMessage(msg.senderId, {
+          id: ackPacket.id,
+          conversationId: msg.conversationId,
+          senderId: user.id,
+          recipientId: msg.senderId,
+          text: JSON.stringify(ackPacket),
+          content: JSON.stringify(ackPacket),
+          timestamp: now,
+          type: 'system',
+          status: 'sent',
+          isOutgoing: true,
+        });
+      } catch (ackErr) {
+        logger.warn('MessagingService', 'Failed to send MESSAGE_ACK packet:', ackErr);
+      }
     });
 
     if (this.transport.onDeliveryStatusUpdate) {
@@ -103,6 +162,24 @@ class MessagingService {
 
   async sendMessage(peerId: string, message: Message, filePath?: string): Promise<void> {
     logger.info('MessagingService', `[SEND] Sending P2P message ${message.id} to ${peerId}`);
+
+    // Check for self-messaging ("Message Yourself")
+    const { user } = await identityService.getOrInitializeIdentity();
+    if (peerId === user.id || message.conversationId === `conv_${user.id}`) {
+      logger.info('MessagingService', `[SELF] Saving self-message ${message.id} locally`);
+      const selfMsg: Message = {
+        ...message,
+        status: 'delivered',
+        senderId: user.id,
+        receiverId: user.id,
+        recipientId: user.id,
+      };
+      await storageService.saveMessage(selfMsg);
+      if (this.onMessageReceivedCallback) {
+        this.onMessageReceivedCallback(selfMsg);
+      }
+      return;
+    }
 
     // Step 1: Validate Peer
     if (trustService.getTrustLevel(peerId) === 'BLOCKED') {
@@ -158,6 +235,35 @@ class MessagingService {
       message,
       message.filePath
     );
+  }
+
+  async sendReadReceipt(peerId: string, messageId: string, conversationId: string): Promise<void> {
+    try {
+      const { user } = await identityService.getOrInitializeIdentity();
+      const openedPacket = createPacket('MESSAGE_OPENED', generateId('opn'), user.id, peerId, {
+        messageId,
+        conversationId,
+        senderId: user.id,
+        receiverId: peerId,
+        timestamp: Date.now(),
+      });
+
+      await this.transport.sendMessage(peerId, {
+        id: openedPacket.id,
+        conversationId,
+        senderId: user.id,
+        recipientId: peerId,
+        text: JSON.stringify(openedPacket),
+        content: JSON.stringify(openedPacket),
+        timestamp: Date.now(),
+        type: 'system',
+        status: 'sent',
+        isOutgoing: true,
+      });
+      logger.info('MessagingService', `[OPENED] Transmitted MESSAGE_OPENED receipt for message ${messageId} to ${peerId}`);
+    } catch (err) {
+      logger.warn('MessagingService', `Failed to send MESSAGE_OPENED receipt for message ${messageId}:`, err);
+    }
   }
 }
 

@@ -2,6 +2,7 @@ import { NearbyPeer, Conversation } from '../models/types';
 
 export type RootStackParamList = {
   Splash: undefined;
+  PermissionSetup: undefined;
   Onboarding: undefined;
   ProfileSetup: undefined;
   Main: undefined;
@@ -12,6 +13,7 @@ export type RootStackParamList = {
   Storage: undefined;
   About: undefined;
   Radar: undefined;
+  NearbyMap: undefined;
   Trust: undefined;
   PendingMessages: undefined;
   Groups: undefined;

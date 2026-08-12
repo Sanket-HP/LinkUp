@@ -55,6 +55,24 @@ class ContactService {
     return this.contacts.some((c) => c.userId === userId && c.state === 'blocked');
   }
 
+  getFriendStatus(userId: string): 'none' | 'pending_outgoing' | 'pending_incoming' | 'accepted' | 'rejected' | 'blocked' {
+    const contact = this.contacts.find((c) => c.userId === userId || c.deviceId === userId);
+    if (contact) {
+      if (contact.state === 'blocked') return 'blocked';
+      if (contact.state === 'trusted') return 'accepted';
+      if (contact.state === 'incoming_request') return 'pending_incoming';
+    }
+    const req = this.requests.find((r) => (r.senderId === userId || r.receiverId === userId) && r.status !== 'declined');
+    if (req) {
+      if (req.status === 'accepted') return 'accepted';
+      if (req.status === 'declined') return 'rejected';
+      if (req.status === 'pending') {
+        return req.senderId === userId ? 'pending_incoming' : 'pending_outgoing';
+      }
+    }
+    return 'none';
+  }
+
   async sendContactRequest(peerId: string): Promise<string> {
     const { user, identity } = await identityService.getOrInitializeIdentity();
     const requestId = generateId('req');

@@ -13,8 +13,9 @@ import { Icon } from '../common/Icon';
 import { colors, radius, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
 import { triggerHaptic } from '../../utils/haptics';
+import permissionService from '../../services/PermissionService';
 
-const { LinkUpNearbyModule } = NativeModules;
+const { LinkUpNearbyModule, LinkUpStorageModule } = NativeModules;
 
 interface AttachmentBottomSheetProps {
   visible: boolean;
@@ -43,9 +44,18 @@ export const AttachmentBottomSheet: React.FC<AttachmentBottomSheetProps> = ({
     triggerHaptic('medium');
     onClose();
     try {
-      if (LinkUpNearbyModule && LinkUpNearbyModule.createSampleAttachment) {
-        const result = await LinkUpNearbyModule.createSampleAttachment(type);
-        if (result && result.filePath) {
+      const hasPerm = await permissionService.requestMediaPermission();
+      if (!hasPerm) {
+        Alert.alert('Permission Required', 'Storage/Media permission is required to select files.', [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Settings', onPress: () => permissionService.openSettings() },
+        ]);
+        return;
+      }
+
+      if (LinkUpStorageModule && LinkUpStorageModule.launchMediaPicker) {
+        const result = await LinkUpStorageModule.launchMediaPicker(type);
+        if (result && (result.filePath || result.uri)) {
           onSelectAttachment({
             type,
             filePath: result.filePath,
@@ -55,10 +65,12 @@ export const AttachmentBottomSheet: React.FC<AttachmentBottomSheetProps> = ({
           });
         }
       } else {
-        Alert.alert('Error', 'Native attachment module unavailable on this device');
+        Alert.alert('Error', 'Native file picker module unavailable');
       }
-    } catch (err) {
-      console.warn('[AttachmentBottomSheet] Error creating attachment:', err);
+    } catch (err: any) {
+      if (err?.code !== 'PICKER_CANCELLED') {
+        console.warn('[AttachmentBottomSheet] Error selecting attachment:', err);
+      }
     }
   };
 

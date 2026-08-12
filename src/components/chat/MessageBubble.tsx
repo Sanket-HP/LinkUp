@@ -2,6 +2,7 @@ import React from 'react';
 import { View, TouchableOpacity, StyleSheet, Image, useWindowDimensions } from 'react-native';
 import { AppText } from '../common/AppText';
 import { Icon } from '../common/Icon';
+import { MessageDeliveryStatus } from './MessageDeliveryStatus';
 import { Message, DeliveryStatus } from '../../models/types';
 import { colors, radius, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
@@ -27,23 +28,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
     !!message.attachment ||
     !!message.filePath;
 
-  const renderStatusIcon = (status: DeliveryStatus) => {
-    switch (status) {
-      case 'queued':
-      case 'sending':
-        return <Icon name="clock" size={11} color={isOutgoing ? '#FFFFFF' : themeColors.textMuted} />;
-      case 'sent':
-        return <AppText variant="xs" style={{ color: isOutgoing ? '#FFFFFF' : themeColors.textMuted }}>✓</AppText>;
-      case 'delivered':
-        return <AppText variant="xs" style={{ color: isOutgoing ? '#FFFFFF' : themeColors.textMuted }}>✓✓</AppText>;
-      case 'read':
-        return <AppText variant="xs" style={{ color: isOutgoing ? '#FFFFFF' : themeColors.primary, fontWeight: 'bold' }}>✓✓</AppText>;
-      case 'failed':
-        return <Icon name="alert" size={12} color={themeColors.error} />;
-      default:
-        return null;
-    }
-  };
+
 
   const formatFileSize = (bytes?: number) => {
     if (!bytes) return 'File';
@@ -163,7 +148,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRetry }
 
           {isOutgoing && (
             <View style={styles.statusContainer}>
-              {renderStatusIcon(message.status)}
+              <MessageDeliveryStatus status={message.status} timestamp={message.timestamp} />
             </View>
           )}
         </View>

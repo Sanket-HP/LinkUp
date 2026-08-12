@@ -1,4 +1,7 @@
+import { NativeModules, Platform } from 'react-native';
 import { logger } from '../../utils/logger';
+
+const { LinkUpCallModule } = NativeModules;
 
 class AudioEngine {
   private isMicActive = false;
@@ -16,11 +19,21 @@ class AudioEngine {
 
   setMuted(muted: boolean): void {
     this.isMuted = muted;
+    if (Platform.OS === 'android' && LinkUpCallModule?.muteMicrophone) {
+      LinkUpCallModule.muteMicrophone(muted).catch((err: any) =>
+        logger.warn('AudioEngine', 'Failed to set native mute state:', err)
+      );
+    }
     logger.info('AudioEngine', `Microphone mute state changed -> ${muted ? 'MUTED' : 'UNMUTED'}`);
   }
 
   setSpeakerEnabled(enabled: boolean): void {
     this.isSpeakerOn = enabled;
+    if (Platform.OS === 'android' && LinkUpCallModule?.setSpeakerEnabled) {
+      LinkUpCallModule.setSpeakerEnabled(enabled).catch((err: any) =>
+        logger.warn('AudioEngine', 'Failed to set native speaker state:', err)
+      );
+    }
     logger.info('AudioEngine', `Audio route changed -> ${enabled ? 'SPEAKER' : 'EARPIECE'}`);
   }
 

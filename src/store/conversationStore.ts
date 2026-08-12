@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { Conversation, NearbyPeer } from '../models/types';
 import storageService from '../services/StorageService';
+import identityService from '../services/IdentityService';
 import { logger } from '../utils/logger';
 
 interface ConversationState {
@@ -43,6 +44,40 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
     set({ loading: true, isLoading: true });
     try {
       const loaded = (await storageService.getConversations()) || [];
+
+      // Ensure dedicated "Message Yourself" conversation for testing and local drafts
+      try {
+        const { user } = await identityService.getOrInitializeIdentity();
+        const selfConvId = `conv_${user.id}`;
+        let selfConv = loaded.find((c) => c.peerId === user.id || c.id === selfConvId);
+        if (!selfConv) {
+          const newSelfConv: Conversation = {
+            id: selfConvId,
+            peerId: user.id,
+            peerName: 'Message Yourself 📝',
+            peerUsername: user.username || 'me',
+            peerAvatar: user.avatar || '',
+            peerStatus: 'connected',
+            distanceMeters: 0,
+            lastMessage: 'Message yourself for notes, drafts & local media storage.',
+            lastMessageAt: Date.now(),
+            lastMessageTime: Date.now(),
+            unreadCount: 0,
+            pinned: true,
+            isPinned: true,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+          };
+          loaded.unshift(newSelfConv);
+        } else {
+          selfConv.peerName = 'Message Yourself 📝';
+          selfConv.isPinned = true;
+          selfConv.pinned = true;
+        }
+      } catch (selfErr) {
+        logger.warn('Conversations', 'Self conversation check warning:', selfErr);
+      }
+
       // Sort pinned first then timestamp
       loaded.sort((a, b) => {
         const aPinned = a.isPinned || a.pinned;

@@ -1,4 +1,7 @@
+import { NativeModules, Platform } from 'react-native';
 import { logger } from '../../utils/logger';
+
+const { LinkUpCallModule } = NativeModules;
 
 class VideoEngine {
   private isCameraActive = false;
@@ -23,11 +26,21 @@ class VideoEngine {
 
   toggleCamera(enabled: boolean): void {
     this.isCameraEnabled = enabled;
+    if (Platform.OS === 'android' && LinkUpCallModule?.enableCamera) {
+      LinkUpCallModule.enableCamera(enabled).catch((err: any) =>
+        logger.warn('VideoEngine', 'Failed to toggle camera hardware:', err)
+      );
+    }
     logger.info('VideoEngine', `Camera state changed -> ${enabled ? 'ENABLED' : 'DISABLED (Camera Off)'}`);
   }
 
   switchCamera(): void {
     this.isFrontCamera = !this.isFrontCamera;
+    if (Platform.OS === 'android' && LinkUpCallModule?.switchCamera) {
+      LinkUpCallModule.switchCamera().catch((err: any) =>
+        logger.warn('VideoEngine', 'Failed to switch camera device:', err)
+      );
+    }
     logger.info('VideoEngine', `Switched camera device -> ${this.isFrontCamera ? 'FRONT (Selfie)' : 'REAR (Main)'}`);
   }
 

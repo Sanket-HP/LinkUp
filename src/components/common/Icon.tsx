@@ -40,6 +40,19 @@ export type IconName =
   | 'attachment'
   | 'close'
   | 'volume-2'
+  | 'eye'
+  | 'eye-off'
+  | 'document'
+  | 'music'
+  | 'play'
+  | 'pause'
+  | 'people'
+  | 'users'
+  | 'map'
+  | 'shield-check'
+  | 'message-plus'
+  | 'qr-code'
+  | 'scan'
   | 'qr';
 
 interface IconProps {
@@ -184,15 +197,29 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
       case 'phone-off':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
+            {/* Phone Handset Shape */}
             <View
               style={{
-                width: size * 0.48,
-                height: size * 0.68,
-                borderRadius: size * 0.14,
+                width: size * 0.72,
+                height: size * 0.72,
+                borderRadius: size * 0.2,
                 borderWidth: strokeWidth,
                 borderColor: color,
+                borderTopRightRadius: size * 0.45,
+                transform: [{ rotate: '-45deg' }],
               }}
             />
+            {name === 'phone-off' && (
+              <View
+                style={{
+                  width: size * 0.85,
+                  height: strokeWidth,
+                  backgroundColor: '#EF4444',
+                  position: 'absolute',
+                  transform: [{ rotate: '45deg' }],
+                }}
+              />
+            )}
           </View>
         );
 
@@ -200,15 +227,45 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
       case 'video-off':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
+            {/* Video Camera Body */}
             <View
               style={{
-                width: size * 0.58,
-                height: size * 0.46,
-                borderRadius: size * 0.1,
+                width: size * 0.54,
+                height: size * 0.42,
+                borderRadius: size * 0.08,
                 borderWidth: strokeWidth,
                 borderColor: color,
+                position: 'absolute',
+                left: size * 0.06,
               }}
             />
+            {/* Video Camera Lens Cone */}
+            <View
+              style={{
+                width: size * 0.24,
+                height: size * 0.28,
+                borderTopWidth: strokeWidth * 0.8,
+                borderRightWidth: strokeWidth * 0.8,
+                borderBottomWidth: strokeWidth * 0.8,
+                borderColor: color,
+                borderTopRightRadius: size * 0.06,
+                borderBottomRightRadius: size * 0.06,
+                position: 'absolute',
+                right: size * 0.1,
+                transform: [{ rotate: '45deg' }],
+              }}
+            />
+            {name === 'video-off' && (
+              <View
+                style={{
+                  width: size * 0.85,
+                  height: strokeWidth,
+                  backgroundColor: '#EF4444',
+                  position: 'absolute',
+                  transform: [{ rotate: '45deg' }],
+                }}
+              />
+            )}
           </View>
         );
 
@@ -550,6 +607,347 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
         );
 
       case 'qr':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
+            <View
+              style={{
+                width: size * 0.36,
+                height: size * 0.36,
+                borderWidth: strokeWidth * 1.2,
+                borderColor: color,
+                position: 'absolute',
+                top: size * 0.08,
+                left: size * 0.08,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <View style={{ width: size * 0.14, height: size * 0.14, backgroundColor: color }} />
+            </View>
+            <View
+              style={{
+                width: size * 0.36,
+                height: size * 0.36,
+                borderWidth: strokeWidth * 1.2,
+                borderColor: color,
+                position: 'absolute',
+                top: size * 0.08,
+                right: size * 0.08,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <View style={{ width: size * 0.14, height: size * 0.14, backgroundColor: color }} />
+            </View>
+            <View
+              style={{
+                width: size * 0.36,
+                height: size * 0.36,
+                borderWidth: strokeWidth * 1.2,
+                borderColor: color,
+                position: 'absolute',
+                bottom: size * 0.08,
+                left: size * 0.08,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <View style={{ width: size * 0.14, height: size * 0.14, backgroundColor: color }} />
+            </View>
+            <View
+              style={{
+                width: size * 0.22,
+                height: size * 0.22,
+                backgroundColor: color,
+                position: 'absolute',
+                bottom: size * 0.12,
+                right: size * 0.12,
+              }}
+            />
+          </View>
+        );
+
+      case 'eye':
+      case 'eye-off':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
+            <View
+              style={{
+                width: size * 0.74,
+                height: size * 0.44,
+                borderRadius: size * 0.22,
+                borderWidth: strokeWidth,
+                borderColor: color,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <View
+                style={{
+                  width: size * 0.22,
+                  height: size * 0.22,
+                  borderRadius: size * 0.11,
+                  backgroundColor: color,
+                }}
+              />
+            </View>
+            {name === 'eye-off' && (
+              <View
+                style={{
+                  width: size * 0.82,
+                  height: strokeWidth,
+                  backgroundColor: color,
+                  position: 'absolute',
+                  transform: [{ rotate: '-45deg' }],
+                }}
+              />
+            )}
+          </View>
+        );
+
+      case 'document':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
+            <View
+              style={{
+                width: size * 0.54,
+                height: size * 0.72,
+                borderRadius: size * 0.08,
+                borderWidth: strokeWidth,
+                borderColor: color,
+                paddingTop: size * 0.16,
+                paddingHorizontal: size * 0.08,
+              }}
+            >
+              <View style={{ width: '100%', height: strokeWidth, backgroundColor: color, marginBottom: 3 }} />
+              <View style={{ width: '70%', height: strokeWidth, backgroundColor: color }} />
+            </View>
+          </View>
+        );
+
+      case 'music':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
+            <View
+              style={{
+                width: size * 0.24,
+                height: size * 0.24,
+                borderRadius: size * 0.12,
+                borderWidth: strokeWidth,
+                borderColor: color,
+                position: 'absolute',
+                bottom: size * 0.12,
+                left: size * 0.14,
+              }}
+            />
+            <View
+              style={{
+                width: strokeWidth,
+                height: size * 0.46,
+                backgroundColor: color,
+                position: 'absolute',
+                top: size * 0.14,
+                left: size * 0.36,
+              }}
+            />
+          </View>
+        );
+
+      case 'play':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
+            <View
+              style={{
+                width: 0,
+                height: 0,
+                borderLeftWidth: size * 0.42,
+                borderTopWidth: size * 0.26,
+                borderBottomWidth: size * 0.26,
+                borderLeftColor: color,
+                borderTopColor: 'transparent',
+                borderBottomColor: 'transparent',
+                marginLeft: size * 0.08,
+              }}
+            />
+          </View>
+        );
+
+      case 'pause':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
+            <View style={{ width: strokeWidth * 1.5, height: size * 0.52, backgroundColor: color, marginRight: 3 }} />
+            <View style={{ width: strokeWidth * 1.5, height: size * 0.52, backgroundColor: color, marginLeft: 3 }} />
+          </View>
+        );
+
+      case 'people':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
+            <View
+              style={{
+                width: size * 0.26,
+                height: size * 0.26,
+                borderRadius: size * 0.13,
+                borderWidth: strokeWidth,
+                borderColor: color,
+                position: 'absolute',
+                top: size * 0.12,
+                left: size * 0.16,
+              }}
+            />
+            <View
+              style={{
+                width: size * 0.26,
+                height: size * 0.26,
+                borderRadius: size * 0.13,
+                borderWidth: strokeWidth,
+                borderColor: color,
+                position: 'absolute',
+                top: size * 0.12,
+                right: size * 0.16,
+              }}
+            />
+          </View>
+        );
+
+      case 'users':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
+            <View
+              style={{
+                width: size * 0.28,
+                height: size * 0.28,
+                borderRadius: (size * 0.28) / 2,
+                borderWidth: strokeWidth,
+                borderColor: color,
+                position: 'absolute',
+                top: size * 0.1,
+                left: size * 0.16,
+              }}
+            />
+            <View
+              style={{
+                width: size * 0.28,
+                height: size * 0.28,
+                borderRadius: (size * 0.28) / 2,
+                borderWidth: strokeWidth,
+                borderColor: color,
+                position: 'absolute',
+                top: size * 0.1,
+                right: size * 0.16,
+              }}
+            />
+            <View
+              style={{
+                width: size * 0.58,
+                height: size * 0.32,
+                borderTopLeftRadius: size * 0.2,
+                borderTopRightRadius: size * 0.2,
+                borderWidth: strokeWidth,
+                borderColor: color,
+                position: 'absolute',
+                bottom: size * 0.1,
+              }}
+            />
+          </View>
+        );
+
+      case 'map':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
+            {/* Folded Map Canvas */}
+            <View
+              style={{
+                width: size * 0.76,
+                height: size * 0.62,
+                borderRadius: size * 0.1,
+                borderWidth: strokeWidth,
+                borderColor: color,
+                position: 'absolute',
+                top: size * 0.18,
+              }}
+            />
+            {/* Center Location Marker Pin */}
+            <View
+              style={{
+                width: size * 0.26,
+                height: size * 0.26,
+                borderRadius: size * 0.13,
+                backgroundColor: color,
+                position: 'absolute',
+                top: size * 0.06,
+              }}
+            />
+          </View>
+        );
+
+      case 'shield-check':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
+            <View
+              style={{
+                width: size * 0.68,
+                height: size * 0.78,
+                borderWidth: strokeWidth,
+                borderColor: color,
+                borderTopLeftRadius: size * 0.15,
+                borderTopRightRadius: size * 0.15,
+                borderBottomLeftRadius: size * 0.3,
+                borderBottomRightRadius: size * 0.3,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <View
+                style={{
+                  width: size * 0.24,
+                  height: size * 0.38,
+                  borderRightWidth: strokeWidth * 1.2,
+                  borderBottomWidth: strokeWidth * 1.2,
+                  borderColor: color,
+                  transform: [{ rotate: '45deg' }],
+                  marginTop: -2,
+                }}
+              />
+            </View>
+          </View>
+        );
+
+      case 'message-plus':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
+            <View
+              style={{
+                width: size * 0.78,
+                height: size * 0.58,
+                borderRadius: size * 0.16,
+                borderWidth: strokeWidth,
+                borderColor: color,
+                position: 'absolute',
+                top: size * 0.14,
+              }}
+            />
+            <View
+              style={{
+                width: size * 0.34,
+                height: strokeWidth,
+                backgroundColor: color,
+                position: 'absolute',
+              }}
+            />
+            <View
+              style={{
+                width: strokeWidth,
+                height: size * 0.34,
+                backgroundColor: color,
+                position: 'absolute',
+              }}
+            />
+          </View>
+        );
+
+      case 'qr-code':
+      case 'scan':
         return (
           <View style={[styles.center, { width: size, height: size }]}>
             <View
