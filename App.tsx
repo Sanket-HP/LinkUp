@@ -13,6 +13,7 @@ import { useAuthStore } from './src/store/authStore';
 import { logger } from './src/utils/logger';
 
 import { CallOverlayContainer } from './src/calls/components/CallOverlayContainer';
+import { InAppNotificationBanner } from './src/components/common/InAppNotificationBanner';
 
 export function App(): React.JSX.Element {
   const themeMode = useSettingsStore((s) => s.themeMode);
@@ -59,6 +60,7 @@ export function App(): React.JSX.Element {
       />
       {renderContent()}
       <CallOverlayContainer />
+      <InAppNotificationBanner />
     </SafeAreaProvider>
   );
 }

@@ -56,21 +56,18 @@ export const SplashScreen: React.FC<Props> = ({ navigation }) => {
       await loadConversations();
       await loadMessages();
 
-      const permCheck = await permissionService.checkStartupPermissions();
+      // Trigger native Android runtime permissions for P2P radio & local storage initialization
+      await permissionService.requestNearbyPermissions();
 
       setTimeout(() => {
         if (navigation && typeof navigation.replace === 'function') {
-          if (!permCheck.isCriticalGranted) {
-            navigation.replace('PermissionSetup');
+          const state = useAppStore.getState();
+          if (!state.onboardingCompleted && !state.hasCompletedOnboarding) {
+            navigation.replace('Onboarding');
+          } else if (!state.setupCompleted) {
+            navigation.replace('ProfileSetup');
           } else {
-            const state = useAppStore.getState();
-            if (!state.onboardingCompleted && !state.hasCompletedOnboarding) {
-              navigation.replace('Onboarding');
-            } else if (!state.setupCompleted) {
-              navigation.replace('ProfileSetup');
-            } else {
-              navigation.replace('Main');
-            }
+            navigation.replace('Main');
           }
         }
       }, 1400);

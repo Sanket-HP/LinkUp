@@ -41,6 +41,8 @@ import { VideoCallScreen } from '../../calls/components/VideoCallScreen';
 import { IncomingCallModal } from '../../calls/components/IncomingCallModal';
 import { triggerHaptic } from '../../utils/haptics';
 
+import friendService from '../../services/FriendService';
+
 type Props = NativeStackScreenProps<RootStackParamList, 'Chat'>;
 
 type FilterType = 'all' | 'messages' | 'photos' | 'videos' | 'docs' | 'links';
@@ -71,6 +73,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
   const [filterPeriod, setFilterPeriod] = useState<FilterPeriod>('all');
   const [showMenuModal, setShowMenuModal] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
+  const [isFriend, setIsFriend] = useState(true);
   const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
 
   const flatListRef = useRef<FlatList>(null);

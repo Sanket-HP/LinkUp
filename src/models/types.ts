@@ -40,6 +40,20 @@ export interface User {
   updatedAt: number;
 }
 
+export type FriendRequestStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled';
+export type FriendshipStatus = 'none' | 'pending_sent' | 'pending_received' | 'accepted' | 'rejected' | 'blocked';
+
+export interface FriendRequest {
+  id: string;
+  requesterId: string;
+  requesterName: string;
+  requesterAvatar?: string;
+  recipientId: string;
+  status: FriendRequestStatus;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface DeviceIdentity {
   id: string;
   name: string;

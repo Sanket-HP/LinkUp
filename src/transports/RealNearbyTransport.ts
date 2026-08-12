@@ -1,6 +1,6 @@
 import { NativeModules, NativeEventEmitter, Platform } from 'react-native';
 import { MessagingTransport } from './MessagingTransport';
-import { NearbyPeer, Message, DeliveryStatus } from '../models/types';
+import { NearbyPeer, Message, DeliveryStatus, FriendRequest } from '../models/types';
 import {
   LinkUpPacket,
   HelloPayload,
@@ -19,6 +19,9 @@ import permissionService from '../services/PermissionService';
 import keyStoreService from '../services/KeyStoreService';
 import secureMessagingService from '../services/SecureMessagingService';
 import connectionManager from '../services/ConnectionManager';
+import friendRepository from '../repositories/FriendRepository';
+import storageService from '../services/StorageService';
+import { useNotificationStore } from '../store/notificationStore';
 
 const { LinkUpNearbyModule } = NativeModules;
 const SERVICE_ID = LINKUP_SERVICE_ID;
@@ -409,9 +412,97 @@ export class RealNearbyTransport implements MessagingTransport {
         this.handleMessageAckPacket(packet);
         break;
 
+      case 'FRIEND_REQUEST':
+        this.handleFriendRequestPacket(endpointId, packet);
+        break;
+
+      case 'FRIEND_RESPONSE':
+        this.handleFriendResponsePacket(endpointId, packet);
+        break;
+
       case 'DISCONNECT':
         this.handleEndpointDisconnected(endpointId);
         break;
+    }
+  }
+
+  private async handleFriendRequestPacket(endpointId: string, packet: LinkUpPacket): Promise<void> {
+    try {
+      const payload = typeof packet.payload === 'string' ? JSON.parse(packet.payload) : packet.payload;
+      const { user } = await identityService.getOrInitializeIdentity();
+
+      const req: FriendRequest = {
+        id: payload.requestId || packet.id,
+        requesterId: packet.senderId,
+        requesterName: payload.requesterName || 'Nearby LinkUp User',
+        requesterAvatar: payload.requesterAvatar,
+        recipientId: user.id,
+        status: 'pending',
+        createdAt: payload.timestamp || Date.now(),
+        updatedAt: Date.now(),
+      };
+
+      await friendRepository.saveFriendRequest(req);
+
+      useNotificationStore.getState().showNotification({
+        id: generateId('notif'),
+        type: 'friend_request',
+        title: 'New Friend Request',
+        body: `${req.requesterName} wants to connect with you.`,
+        requesterId: req.requesterId,
+        requestId: req.id,
+        peerName: req.requesterName,
+        peerAvatar: req.requesterAvatar,
+        timestamp: Date.now(),
+      });
+
+      logger.info('RealTransport', `[FRIEND_REQUEST] Received friend request from ${req.requesterId} (${req.requesterName})`);
+    } catch (err) {
+      logger.error('RealTransport', '[FRIEND_REQUEST] Error processing incoming friend request:', err);
+    }
+  }
+
+  private async handleFriendResponsePacket(endpointId: string, packet: LinkUpPacket): Promise<void> {
+    try {
+      const payload = typeof packet.payload === 'string' ? JSON.parse(packet.payload) : packet.payload;
+      const { user } = await identityService.getOrInitializeIdentity();
+
+      const action = payload.action;
+      const requestId = payload.requestId;
+
+      if (action === 'accept') {
+        await friendRepository.updateFriendRequestStatus(requestId, 'accepted');
+        await friendRepository.addFriend(user.id, packet.senderId);
+
+        // Create local conversation for accepted friend
+        const convId = `conv_${packet.senderId}`;
+        await storageService.saveConversation({
+          id: convId,
+          peerId: packet.senderId,
+          peerName: 'LinkUp Friend',
+          peerUsername: '@friend',
+          peerAvatar: '',
+          peerStatus: 'connected',
+          distanceMeters: 0,
+          unreadCount: 0,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        });
+
+        useNotificationStore.getState().showNotification({
+          id: generateId('notif'),
+          type: 'friend_accepted',
+          title: 'Friend Request Accepted',
+          body: `You are now friends with ${packet.senderId}`,
+          timestamp: Date.now(),
+        });
+        logger.info('RealTransport', `[FRIEND_RESPONSE] Peer ${packet.senderId} accepted friend request ${requestId}`);
+      } else if (action === 'reject') {
+        await friendRepository.updateFriendRequestStatus(requestId, 'rejected');
+        logger.info('RealTransport', `[FRIEND_RESPONSE] Peer ${packet.senderId} rejected friend request ${requestId}`);
+      }
+    } catch (err) {
+      logger.error('RealTransport', '[FRIEND_RESPONSE] Error processing friend response:', err);
     }
   }
 

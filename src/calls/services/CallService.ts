@@ -12,6 +12,8 @@ import { logger } from '../../utils/logger';
 
 const { LinkUpCallModule } = NativeModules;
 
+import friendService from '../../services/FriendService';
+
 export const CALL_TIMEOUT_MS = 30000; // 30s timeout for unanswered calls
 
 class CallService {
@@ -21,8 +23,19 @@ class CallService {
   async startCall(peerId: string, type: CallType = 'audio'): Promise<string> {
     const active = useCallStore.getState().activeCall;
     if (active && active.state !== 'idle' && active.state !== 'ended') {
-      logger.warn('CallService', 'Active call already exists. Cannot start another call.');
+      logger.warn('CallService', 'Cannot start call: another call is active');
       throw new Error('Another call is currently active');
+    }
+
+    const isFriend = await friendService.areFriends(peerId);
+    if (!isFriend) {
+      logger.warn('CallService', `Cannot start ${type} call to non-friend ${peerId}. Friendship required.`);
+      Alert.alert(
+        'Friendship Required',
+        'You must become friends with this user before making voice or video calls.',
+        [{ text: 'OK' }]
+      );
+      return '';
     }
 
     // Permission checks before starting native engines

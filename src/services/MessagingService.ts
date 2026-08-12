@@ -12,6 +12,7 @@ import callService from '../calls/services/CallService';
 import { createPacket } from '../transports/protocol';
 import { generateId } from '../utils/idGenerator';
 import { logger } from '../utils/logger';
+import friendService from './FriendService';
 
 class MessagingService {
   private transport: MessagingTransport;
@@ -185,6 +186,14 @@ class MessagingService {
     if (trustService.getTrustLevel(peerId) === 'BLOCKED') {
       logger.warn('MessagingService', `[SEND] Cannot send message to blocked peer ${peerId}`);
       await storageService.saveMessage({ ...message, status: 'failed' });
+      return;
+    }
+
+    // Step 1.5: Friendship Gate Check
+    const isFriend = await friendService.areFriends(peerId);
+    if (!isFriend) {
+      logger.warn('MessagingService', `[SEND] Cannot send message to non-friend ${peerId}. Friendship required.`);
+      await storageService.saveMessage({ ...message, status: 'failed', deliveryError: 'Friendship required' });
       return;
     }
 
