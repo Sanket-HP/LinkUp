@@ -101,6 +101,30 @@ class LinkUpFileService {
     }
   }
 
+  async captureCameraMedia(type: 'camera' | 'camera_video' = 'camera'): Promise<FileMetadata> {
+    if (Platform.OS === 'android' && LinkUpStorageModule?.launchMediaPicker) {
+      const meta = await LinkUpStorageModule.launchMediaPicker(type);
+      let sha256 = '';
+      try {
+        if (LinkUpStorageModule?.calculateSha256) {
+          sha256 = await LinkUpStorageModule.calculateSha256(meta.filePath);
+        }
+      } catch (err) {
+        logger.warn('LinkUpFileService', 'Failed to compute SHA256 for camera capture:', err);
+      }
+      return {
+        filePath: meta.filePath,
+        fileName: meta.fileName,
+        fileSize: Number(meta.fileSize),
+        mimeType: meta.mimeType,
+        sha256,
+        uri: meta.uri,
+      };
+    } else {
+      throw new Error('Native LinkUpStorageModule unavailable');
+    }
+  }
+
   async fileExists(filePath: string): Promise<boolean> {
     if (Platform.OS === 'android' && LinkUpStorageModule?.fileExists) {
       return await LinkUpStorageModule.fileExists(filePath);

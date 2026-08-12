@@ -92,7 +92,7 @@ export const SplashScreen: React.FC<Props> = ({ navigation }) => {
       >
         <View style={styles.brandBox}>
           <Image
-            source={BRAND_ASSETS.splashLogo}
+            source={BRAND_ASSETS.appLogo}
             style={styles.logoImage}
             resizeMode="contain"
           />

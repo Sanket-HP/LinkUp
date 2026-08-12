@@ -99,12 +99,14 @@ export const RegistrationScreen: React.FC = () => {
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingTop: topPadding }]} showsVerticalScrollIndicator={false}>
         {/* Brand Header */}
         <View style={styles.brandHeader}>
-          <Image source={BRAND_ASSETS.splashLogo} style={styles.appLogo} resizeMode="contain" />
-          <AppText variant="display" weight="bold" style={{ marginTop: spacing.md }}>
+          <View style={[styles.appLogoCard, { backgroundColor: themeColors.surface, borderColor: themeColors.border }]}>
+            <Image source={BRAND_ASSETS.appLogo} style={styles.appLogo} resizeMode="contain" />
+          </View>
+          <AppText variant="huge" weight="bold" style={{ marginTop: spacing.md }}>
             Welcome to LinkUp
           </AppText>
           <AppText variant="sm" colorKey="textSecondary" align="center" style={{ marginTop: spacing.xs, paddingHorizontal: spacing.md }}>
-            Private offline communication. Directly between your devices over encrypted P2P mesh.
+            Private offline P2P social communication.
           </AppText>
         </View>
 
@@ -246,9 +248,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginVertical: spacing.lg,
   },
+  appLogoCard: {
+    width: 72,
+    height: 72,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 3,
+  },
   appLogo: {
-    width: 80,
-    height: 80,
+    width: '100%',
+    height: '100%',
+    borderRadius: 14,
   },
   card: {
     padding: spacing.lg,

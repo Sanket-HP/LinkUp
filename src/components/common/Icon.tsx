@@ -53,7 +53,15 @@ export type IconName =
   | 'message-plus'
   | 'qr-code'
   | 'scan'
-  | 'qr';
+  | 'qr'
+  | 'more-vertical'
+  | 'share'
+  | 'devices'
+  | 'bell'
+  | 'fingerprint'
+  | 'activity'
+  | 'bluetooth'
+  | 'radio';
 
 interface IconProps {
   name: IconName;
@@ -1005,6 +1013,28 @@ export const Icon: React.FC<IconProps> = ({ name, size = 20, color = '#0F172A', 
                 right: size * 0.12,
               }}
             />
+          </View>
+        );
+
+      case 'more-vertical':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
+            <View style={{ width: size * 0.16, height: size * 0.16, borderRadius: (size * 0.16) / 2, backgroundColor: color, marginBottom: 3 }} />
+            <View style={{ width: size * 0.16, height: size * 0.16, borderRadius: (size * 0.16) / 2, backgroundColor: color, marginBottom: 3 }} />
+            <View style={{ width: size * 0.16, height: size * 0.16, borderRadius: (size * 0.16) / 2, backgroundColor: color }} />
+          </View>
+        );
+
+      case 'share':
+      case 'devices':
+      case 'bell':
+      case 'fingerprint':
+      case 'activity':
+      case 'bluetooth':
+      case 'radio':
+        return (
+          <View style={[styles.center, { width: size, height: size }]}>
+            <View style={{ width: size * 0.6, height: size * 0.6, borderWidth: strokeWidth, borderColor: color, borderRadius: 4 }} />
           </View>
         );
 

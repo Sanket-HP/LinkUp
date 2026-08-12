@@ -7,10 +7,11 @@ import {
   Modal,
   useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from './AppText';
 import { Icon } from './Icon';
 import { AnimatedAvatar } from './AnimatedAvatar';
-import { AVATAR_REGISTRY, AvatarDefinition } from '../../constants/avatarRegistry';
+import { AVATAR_REGISTRY } from '../../constants/avatarRegistry';
 import { colors, radius, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
 import { triggerHaptic } from '../../utils/haptics';
@@ -30,6 +31,7 @@ export const AvatarSelectorModal: React.FC<AvatarSelectorModalProps> = ({
   onSelectAvatar,
   onClose,
 }) => {
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [activeCategory, setActiveCategory] = useState('All');
 
@@ -37,7 +39,6 @@ export const AvatarSelectorModal: React.FC<AvatarSelectorModalProps> = ({
   const isDark = themeMode === 'dark';
   const themeColors = isDark ? colors.dark : colors.light;
 
-  // Responsive grid column calculation
   const numColumns = width < 380 ? 3 : width > 600 ? 5 : 4;
 
   const filteredAvatars = AVATAR_REGISTRY.filter(
@@ -49,11 +50,14 @@ export const AvatarSelectorModal: React.FC<AvatarSelectorModalProps> = ({
     onSelectAvatar(id);
   };
 
+  const topPadding = Math.max(insets.top, spacing.md);
+  const bottomPadding = Math.max(insets.bottom + spacing.xl, spacing.xxl);
+
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
       <View style={[styles.container, { backgroundColor: themeColors.background }]}>
         {/* Header */}
-        <View style={[styles.header, { backgroundColor: themeColors.surface, borderBottomColor: themeColors.border }]}>
+        <View style={[styles.header, { paddingTop: topPadding, backgroundColor: themeColors.surface, borderBottomColor: themeColors.border }]}>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close avatar selector">
             <Icon name="close" size={24} color={themeColors.text} />
           </TouchableOpacity>
@@ -100,7 +104,7 @@ export const AvatarSelectorModal: React.FC<AvatarSelectorModalProps> = ({
         </View>
 
         {/* Avatar Grid */}
-        <ScrollView contentContainerStyle={styles.gridContent}>
+        <ScrollView contentContainerStyle={[styles.gridContent, { paddingBottom: bottomPadding }]}>
           <View style={styles.gridRow}>
             {filteredAvatars.map((item) => {
               const isSelected = selectedAvatarId === item.id;
@@ -151,7 +155,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl,
     paddingBottom: spacing.md,
     borderBottomWidth: 1,
   },
@@ -175,7 +178,6 @@ const styles = StyleSheet.create({
   },
   gridContent: {
     paddingHorizontal: spacing.md,
-    paddingBottom: spacing.xxl,
   },
   gridRow: {
     flexDirection: 'row',
@@ -184,21 +186,23 @@ const styles = StyleSheet.create({
   },
   avatarGridItem: {
     margin: '1.5%',
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.lg,
     paddingHorizontal: spacing.xs,
+    minHeight: 110,
     borderRadius: radius.lg,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+    overflow: 'visible',
   },
   selectedCheck: {
     position: 'absolute',
     top: 6,
     right: 6,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },

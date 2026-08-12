@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CompositeScreenProps } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
@@ -13,6 +13,7 @@ import { ToggleRow } from '../../components/settings/ToggleRow';
 import { colors, radius, spacing } from '../../theme';
 import { useUserStore } from '../../store/userStore';
 import { useSettingsStore } from '../../store/settingsStore';
+import { usePeerStore } from '../../store/peerStore';
 import { useAuthStore, LockTimeout } from '../../store/authStore';
 import { triggerHaptic } from '../../utils/haptics';
 
@@ -24,6 +25,7 @@ type Props = CompositeScreenProps<
 export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const user = useUserStore((s) => s.user);
+  const { peers, isScanning } = usePeerStore();
   const {
     themeMode,
     setThemeMode,
@@ -67,7 +69,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <View style={[styles.container, { backgroundColor: themeColors.background }]}>
-      {/* Header with Safe Area Inset */}
+      {/* Header */}
       <View
         style={[
           styles.header,
@@ -79,7 +81,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
         ]}
       >
         <AppText variant="xl" weight="bold">
-          Settings
+          Settings & Preferences
         </AppText>
       </View>
 
@@ -109,7 +111,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         </TouchableOpacity>
 
-        {/* Section: Security & Authentication */}
+        {/* 1. SECURITY SECTION */}
         <View style={styles.sectionHeader}>
           <AppText variant="xs" weight="bold" colorKey="textMuted" style={styles.sectionTitle}>
             SECURITY & AUTHENTICATION
@@ -117,7 +119,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
         </View>
 
         <ToggleRow
-          icon="lock"
+          icon="fingerprint"
           title="Biometric Unlock"
           subtitle={
             biometricAvailability.available
@@ -131,22 +133,15 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
 
         <SettingsItem
           icon="shield"
-          title="LinkUp Security & Biometrics"
-          subtitle="Biometrics, password, auto lock, FLAG_SECURE"
+          title="LinkUp Security & Key Store"
+          subtitle="Salted KDF, E2EE keys, FLAG_SECURE protection"
           onPress={() => navigation.navigate('SecuritySettings')}
         />
 
         <SettingsItem
-          icon="signal"
-          title="Network Diagnostics"
-          subtitle="Check local radios, active P2P mesh routes & queue"
-          onPress={() => navigation.navigate('Diagnostics')}
-        />
-
-        <SettingsItem
-          icon="clock"
+          icon="lock"
           title="Auto-Lock Timeout"
-          subtitle="Lock LinkUp when in background"
+          subtitle="Lock LinkUp when inactive in background"
           value={
             lockTimeout === 'immediately'
               ? 'IMMEDIATELY'
@@ -158,7 +153,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
         />
 
         <ToggleRow
-          icon="shield"
+          icon="shield-check"
           title="Protect App Preview"
           subtitle="Hide conversation contents in recent-apps previews"
           value={protectPreview}
@@ -173,7 +168,51 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
           />
         </View>
 
-        {/* Section: Appearance */}
+        {/* 2. NETWORK SECTION */}
+        <View style={styles.sectionHeader}>
+          <AppText variant="xs" weight="bold" colorKey="textMuted" style={styles.sectionTitle}>
+            OFFLINE P2P NETWORK & DIAGNOSTICS
+          </AppText>
+        </View>
+
+        <SettingsItem
+          icon="activity"
+          title="Network Diagnostics"
+          subtitle="Check Bluetooth, Nearby P2P mesh routes & transfer queue"
+          onPress={() => navigation.navigate('Diagnostics')}
+        />
+
+        <SettingsItem
+          icon="bluetooth"
+          title="Nearby Devices & Map"
+          subtitle="View active P2P nodes and mesh network topology"
+          value={`${peers.length} PEERS`}
+          onPress={() => navigation.navigate('NearbyMap')}
+        />
+
+        <SettingsItem
+          icon="signal"
+          title="Nearby Mesh Status"
+          subtitle={isScanning ? 'Scanner Active — Advertising & Discovering' : 'P2P Scanner Paused'}
+          value={isScanning ? 'ACTIVE' : 'IDLE'}
+          onPress={() => navigation.navigate('Diagnostics')}
+        />
+
+        {/* 3. PRIVACY SECTION */}
+        <View style={styles.sectionHeader}>
+          <AppText variant="xs" weight="bold" colorKey="textMuted" style={styles.sectionTitle}>
+            PRIVACY & MESH VISIBILITY
+          </AppText>
+        </View>
+
+        <SettingsItem
+          icon="shield"
+          title="Privacy Settings"
+          subtitle="Control mesh visibility, read receipts & status"
+          onPress={() => navigation.navigate('Privacy')}
+        />
+
+        {/* 4. APPEARANCE SECTION */}
         <View style={styles.sectionHeader}>
           <AppText variant="xs" weight="bold" colorKey="textMuted" style={styles.sectionTitle}>
             APPEARANCE & THEME
@@ -188,54 +227,78 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
           onPress={cycleTheme}
         />
 
-        {/* Section: Privacy & Security */}
+        {/* 5. STORAGE SECTION */}
         <View style={styles.sectionHeader}>
           <AppText variant="xs" weight="bold" colorKey="textMuted" style={styles.sectionTitle}>
-            PRIVACY & COMMUNICATION
-          </AppText>
-        </View>
-
-        <SettingsItem
-          icon="shield"
-          title="Privacy Settings"
-          subtitle="Visibility, distance disclosure, online status"
-          onPress={() => navigation.navigate('Privacy')}
-        />
-
-        <ToggleRow
-          icon="nearby"
-          title="Nearby Discovery Active"
-          subtitle="Allow other LinkUp nodes to scan your device"
-          value={privacySettings.appearToNearby}
-          onValueChange={(val) => updatePrivacySettings({ appearToNearby: val })}
-        />
-
-        {/* Section: Storage & Data */}
-        <View style={styles.sectionHeader}>
-          <AppText variant="xs" weight="bold" colorKey="textMuted" style={styles.sectionTitle}>
-            STORAGE & DATA
+            STORAGE & APP DATA
           </AppText>
         </View>
 
         <SettingsItem
           icon="storage"
-          title="Storage Usage & Data"
-          subtitle="Manage messages, conversations, and cache"
+          title="Storage Usage & App Data"
+          subtitle="View message database, media files, and cache statistics"
           onPress={() => navigation.navigate('Storage')}
         />
 
-        {/* Section: About */}
+        {/* 6. ABOUT SECTION */}
         <View style={styles.sectionHeader}>
           <AppText variant="xs" weight="bold" colorKey="textMuted" style={styles.sectionTitle}>
-            ABOUT APPLICATION
+            ABOUT LINKUP
           </AppText>
         </View>
 
         <SettingsItem
           icon="info"
           title="About LinkUp"
-          subtitle="Version 1.0.0 · Offline P2P Mesh Architecture"
+          subtitle="Version 1.0.0 · Offline-First P2P Mesh Communication"
           onPress={() => navigation.navigate('About')}
+        />
+
+        {/* 7. DANGER ZONE */}
+        <View style={styles.sectionHeader}>
+          <AppText variant="xs" weight="bold" style={[styles.sectionTitle, { color: '#EF4444' }]}>
+            DANGER ZONE
+          </AppText>
+        </View>
+
+        <SettingsItem
+          icon="trash"
+          title="Delete LinkUp Account"
+          subtitle="Permanently erase local identity, E2EE keys, messages, and files"
+          onPress={() => {
+            triggerHaptic('medium');
+            Alert.alert(
+              'Delete LinkUp Account?',
+              'This operation is permanent and irreversible. All identity keys, private conversations, messages, media files, and contacts will be permanently erased.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Permanently Delete Account',
+                  style: 'destructive',
+                  onPress: async () => {
+                    try {
+                      const accountDeletionService = (await import('../../services/AccountDeletionService')).default;
+                      await accountDeletionService.deleteAccount();
+                      Alert.alert('Account Deleted', 'Your LinkUp identity and local storage have been completely removed.', [
+                        {
+                          text: 'OK',
+                          onPress: () => {
+                            (navigation as any).reset({
+                              index: 0,
+                              routes: [{ name: 'Splash' }],
+                            });
+                          },
+                        },
+                      ]);
+                    } catch (err) {
+                      Alert.alert('Error', 'Failed to complete account deletion. Please try again.');
+                    }
+                  },
+                },
+              ]
+            );
+          }}
         />
       </ScrollView>
     </View>
@@ -252,26 +315,27 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   scrollContent: {
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.xxl,
   },
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    marginBottom: spacing.md,
+    marginVertical: spacing.md,
   },
   profileTextInfo: {
-    marginLeft: spacing.sm,
+    marginLeft: spacing.md,
     flex: 1,
   },
   sectionHeader: {
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
     marginBottom: spacing.xs,
-    paddingHorizontal: spacing.xs,
+    marginLeft: spacing.xxs,
   },
   sectionTitle: {
-    letterSpacing: 0.5,
+    letterSpacing: 0.8,
   },
 });

@@ -14,6 +14,7 @@ import { colors, radius, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/settingsStore';
 import { triggerHaptic } from '../../utils/haptics';
 import permissionService from '../../services/PermissionService';
+import linkUpFileService from '../../services/LinkUpFileService';
 
 const { LinkUpNearbyModule, LinkUpStorageModule } = NativeModules;
 
@@ -80,6 +81,35 @@ export const AttachmentBottomSheet: React.FC<AttachmentBottomSheetProps> = ({
     onOpenVoiceRecorder();
   };
 
+  const handleCameraCapture = async (type: 'camera' | 'camera_video' = 'camera') => {
+    triggerHaptic('medium');
+    onClose();
+    try {
+      const hasCam = await permissionService.requestCameraPermission();
+      if (!hasCam) {
+        Alert.alert('Permission Required', 'Camera permission is required to take photos or record videos.', [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Settings', onPress: () => permissionService.openSettings() },
+        ]);
+        return;
+      }
+      const result = await linkUpFileService.captureCameraMedia(type);
+      if (result && result.filePath) {
+        onSelectAttachment({
+          type: type === 'camera_video' ? 'file' : 'image',
+          filePath: result.filePath,
+          fileName: result.fileName || 'camera_photo.jpg',
+          fileSize: result.fileSize || 1024,
+          mimeType: result.mimeType || 'image/jpeg',
+        });
+      }
+    } catch (err: any) {
+      if (err?.code !== 'CAMERA_CANCELLED') {
+        console.warn('[AttachmentBottomSheet] Error capturing camera media:', err);
+      }
+    }
+  };
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
@@ -109,20 +139,20 @@ export const AttachmentBottomSheet: React.FC<AttachmentBottomSheetProps> = ({
                 <Icon name="camera" size={24} color="#3B82F6" />
               </View>
               <AppText variant="xs" weight="semiBold" style={{ marginTop: 6 }}>
-                Photo & Gallery
+                Gallery
               </AppText>
             </TouchableOpacity>
 
             <TouchableOpacity
               activeOpacity={0.75}
-              onPress={() => handlePickAttachment('image')}
+              onPress={() => handleCameraCapture('camera')}
               style={[styles.optionItem, { backgroundColor: themeColors.surfaceVariant }]}
             >
               <View style={[styles.iconBox, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
                 <Icon name="camera" size={24} color="#10B981" />
               </View>
               <AppText variant="xs" weight="semiBold" style={{ marginTop: 6 }}>
-                Take Photo
+                Camera
               </AppText>
             </TouchableOpacity>
 

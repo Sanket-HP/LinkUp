@@ -43,17 +43,42 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
   initialize: async () => {
     set({ loading: true, isLoading: true });
     try {
-      const loaded = (await storageService.getConversations()) || [];
+      let loaded = (await storageService.getConversations()) || [];
 
-      // Ensure dedicated "Message Yourself" conversation for testing and local drafts
+      // Ensure EXACTLY ONE dedicated "Message Yourself" conversation (canonical ID: conv_self)
       try {
         const { user } = await identityService.getOrInitializeIdentity();
-        const selfConvId = `conv_${user.id}`;
-        let selfConv = loaded.find((c) => c.peerId === user.id || c.id === selfConvId);
-        if (!selfConv) {
-          const newSelfConv: Conversation = {
-            id: selfConvId,
-            peerId: user.id,
+        const CANONICAL_SELF_ID = 'conv_self';
+
+        const isSelfMatch = (c: Conversation) =>
+          c.id === CANONICAL_SELF_ID ||
+          c.id === `conv_${user.id}` ||
+          c.peerId === user.id ||
+          c.peerId === 'usr_self' ||
+          (c.peerName && c.peerName.toLowerCase().includes('message yourself'));
+
+        const selfMatches = loaded.filter(isSelfMatch);
+        const nonSelfConvs = loaded.filter((c) => !isSelfMatch(c));
+
+        let selfConv: Conversation;
+        if (selfMatches.length > 0) {
+          // Preserve the most recently updated self-conversation content
+          const primary = selfMatches[0];
+          selfConv = {
+            ...primary,
+            id: CANONICAL_SELF_ID,
+            peerId: 'usr_self',
+            peerName: 'Message Yourself 📝',
+            peerUsername: user.username || 'me',
+            peerAvatar: user.avatar || '',
+            peerStatus: 'connected',
+            isPinned: true,
+            pinned: true,
+          };
+        } else {
+          selfConv = {
+            id: CANONICAL_SELF_ID,
+            peerId: 'usr_self',
             peerName: 'Message Yourself 📝',
             peerUsername: user.username || 'me',
             peerAvatar: user.avatar || '',
@@ -68,14 +93,12 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
             createdAt: Date.now(),
             updatedAt: Date.now(),
           };
-          loaded.unshift(newSelfConv);
-        } else {
-          selfConv.peerName = 'Message Yourself 📝';
-          selfConv.isPinned = true;
-          selfConv.pinned = true;
         }
+
+        loaded = [selfConv, ...nonSelfConvs];
+        await storageService.saveConversations(loaded);
       } catch (selfErr) {
-        logger.warn('Conversations', 'Self conversation check warning:', selfErr);
+        logger.warn('Conversations', 'Self conversation deduplication warning:', selfErr);
       }
 
       // Sort pinned first then timestamp

@@ -220,6 +220,33 @@ class PermissionService {
     return this.checkPermissionList([PermissionsAndroid.PERMISSIONS.CAMERA]);
   }
 
+  async checkCameraPermission(): Promise<boolean> {
+    const res = await this.checkPermissionList([PermissionsAndroid.PERMISSIONS.CAMERA]);
+    return res === 'granted';
+  }
+
+  async checkMicrophonePermission(): Promise<boolean> {
+    const res = await this.checkPermissionList([PermissionsAndroid.PERMISSIONS.RECORD_AUDIO]);
+    return res === 'granted';
+  }
+
+  async checkNearbyPermission(): Promise<boolean> {
+    const res = await this.checkPermissionList(this.getNearbyPermissionsForVersion(this.getAndroidApiVersion()));
+    return res === 'granted';
+  }
+
+  async checkNotificationPermission(): Promise<boolean> {
+    const apiLevel = this.getAndroidApiVersion();
+    if (apiLevel < 33) return true;
+    const res = await this.checkPermissionList(['android.permission.POST_NOTIFICATIONS' as Permission]);
+    return res === 'granted';
+  }
+
+  async checkMediaPermission(): Promise<boolean> {
+    const res = await this.checkPermissionList(this.getMediaPermissionsForVersion(this.getAndroidApiVersion()));
+    return res === 'granted';
+  }
+
   async requestCameraPermission(): Promise<boolean> {
     const res = await this.requestPermissionList([PermissionsAndroid.PERMISSIONS.CAMERA]);
     return res === 'granted';

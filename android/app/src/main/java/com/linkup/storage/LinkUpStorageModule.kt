@@ -18,7 +18,9 @@ class LinkUpStorageModule(private val reactContext: ReactApplicationContext) : R
 
     private var pendingPickerPromise: Promise? = null
     private var pendingPickerType: String = "file"
+    private var cameraCapturedFile: File? = null
     private val PICK_FILE_REQUEST_CODE = 48291
+    private val CAPTURE_CAMERA_REQUEST_CODE = 48292
 
     private val activityEventListener: ActivityEventListener = object : BaseActivityEventListener() {
         override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
@@ -31,6 +33,18 @@ class LinkUpStorageModule(private val reactContext: ReactApplicationContext) : R
                         processUriAndResolve(uri, pendingPickerType, promise)
                     } else {
                         promise.reject("PICKER_CANCELLED", "User cancelled file picker")
+                    }
+                }
+            } else if (requestCode == CAPTURE_CAMERA_REQUEST_CODE) {
+                val promise = pendingPickerPromise
+                val file = cameraCapturedFile
+                pendingPickerPromise = null
+                cameraCapturedFile = null
+                if (promise != null) {
+                    if (resultCode == Activity.RESULT_OK && file != null && file.exists()) {
+                        processFileAndResolve(file, pendingPickerType, promise)
+                    } else {
+                        promise.reject("CAMERA_CANCELLED", "User cancelled camera capture")
                     }
                 }
             }
@@ -325,6 +339,40 @@ class LinkUpStorageModule(private val reactContext: ReactApplicationContext) : R
         pendingPickerPromise = promise
         pendingPickerType = type
 
+        if (type == "camera" || type == "camera_photo" || type == "camera_video") {
+            try {
+                val isVideo = type == "camera_video"
+                val action = if (isVideo) android.provider.MediaStore.ACTION_VIDEO_CAPTURE else android.provider.MediaStore.ACTION_IMAGE_CAPTURE
+                val intent = Intent(action)
+
+                val subDir = if (isVideo) "media/videos" else "media/images"
+                val prefix = if (isVideo) "vid_" else "img_"
+                val ext = if (isVideo) ".mp4" else ".jpg"
+
+                val dir = File(reactApplicationContext.filesDir, "LinkUp/$subDir")
+                if (!dir.exists()) dir.mkdirs()
+
+                val capturedFile = File(dir, "${prefix}${System.currentTimeMillis()}${ext}")
+                cameraCapturedFile = capturedFile
+
+                val photoURI = androidx.core.content.FileProvider.getUriForFile(
+                    currentAct,
+                    "${currentAct.packageName}.provider",
+                    capturedFile
+                )
+
+                intent.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, photoURI)
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+
+                currentAct.startActivityForResult(intent, CAPTURE_CAMERA_REQUEST_CODE)
+            } catch (e: Exception) {
+                pendingPickerPromise = null
+                cameraCapturedFile = null
+                promise.reject("CAMERA_ERROR", e.message, e)
+            }
+            return
+        }
+
         val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
             val mime = when (type) {
                 "image" -> "image/*"
@@ -344,6 +392,22 @@ class LinkUpStorageModule(private val reactContext: ReactApplicationContext) : R
         } catch (e: Exception) {
             pendingPickerPromise = null
             promise.reject("PICKER_ERROR", e.message, e)
+        }
+    }
+
+    private fun processFileAndResolve(file: File, type: String, promise: Promise) {
+        try {
+            val mimeType = if (type == "camera_video") "video/mp4" else "image/jpeg"
+            val resultMap: WritableMap = Arguments.createMap().apply {
+                putString("filePath", file.absolutePath)
+                putString("fileName", file.name)
+                putDouble("fileSize", file.length().toDouble())
+                putString("mimeType", mimeType)
+                putString("uri", Uri.fromFile(file).toString())
+            }
+            promise.resolve(resultMap)
+        } catch (e: Exception) {
+            promise.reject("FILE_PROCESS_ERROR", e.message, e)
         }
     }
 

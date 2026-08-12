@@ -379,6 +379,15 @@ class CallService {
     }
     audioEngine.release();
     videoEngine.release();
+
+    if (Platform.OS === 'android' && LinkUpCallModule?.endCall) {
+      try {
+        LinkUpCallModule.endCall();
+      } catch (err) {
+        logger.warn('CallService', 'Failed to end native LinkUpCallModule:', err);
+      }
+    }
+
     setTimeout(() => {
       useCallStore.getState().resetCall();
     }, 1500);

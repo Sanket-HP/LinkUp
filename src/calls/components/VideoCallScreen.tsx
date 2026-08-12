@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, TouchableOpacity, StyleSheet, Animated, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '../../components/common/AppText';
@@ -7,6 +7,7 @@ import { RemoteVideoView } from './RemoteVideoView';
 import { LocalVideoPreview } from './LocalVideoPreview';
 import { useCallStore } from '../store/callStore';
 import callService from '../services/CallService';
+import videoEngine, { CameraState } from '../services/VideoEngine';
 import { radius, spacing } from '../../theme';
 import { formatDuration } from '../../utils/formatters';
 import { triggerHaptic } from '../../utils/haptics';
@@ -22,16 +23,33 @@ export const VideoCallScreen: React.FC<VideoCallScreenProps> = ({ peerName, peer
   const { width: screenWidth } = useWindowDimensions();
   const activeCall = useCallStore((s) => s.activeCall);
 
+  const [cameraState, setCameraState] = useState<CameraState>('CAMERA_RELEASED');
+
   const muteScale = useRef(new Animated.Value(1)).current;
   const cameraScale = useRef(new Animated.Value(1)).current;
   const switchScale = useRef(new Animated.Value(1)).current;
   const speakerScale = useRef(new Animated.Value(1)).current;
   const endScale = useRef(new Animated.Value(1)).current;
 
+  useEffect(() => {
+    const unsubscribe = videoEngine.subscribeState(setCameraState);
+    return () => unsubscribe();
+  }, []);
+
   if (!activeCall || activeCall.type !== 'video' || activeCall.state === 'idle') return null;
 
   const isConnected = activeCall.state === 'connected';
   const durationText = isConnected ? formatDuration(activeCall.durationSeconds) : '';
+
+  const getHeaderStatusLabel = (): string => {
+    if (activeCall.state === 'calling') return 'Calling peer...';
+    if (activeCall.state === 'ringing') return 'Ringing...';
+    if (activeCall.state === 'connecting') return 'Establishing P2P video stream...';
+    if (cameraState === 'CAMERA_INITIALIZING') return 'Initializing Android Camera2...';
+    if (cameraState === 'CAMERA_ERROR') return 'Camera initialization error';
+    if (!activeCall.cameraEnabled) return 'Camera Disabled';
+    return 'Direct P2P Video Call · E2EE';
+  };
 
   const topPadding = Math.max(insets.top, spacing.md);
   const bottomPadding = Math.max(insets.bottom, spacing.md);
@@ -50,7 +68,7 @@ export const VideoCallScreen: React.FC<VideoCallScreenProps> = ({ peerName, peer
           <View style={styles.securityBadge}>
             <Icon name="shield" size={12} color="#10B981" style={{ marginRight: 4 }} />
             <AppText variant="xs" weight="bold" style={{ color: '#10B981' }}>
-              Direct P2P Video Call
+              {getHeaderStatusLabel()}
             </AppText>
           </View>
 
@@ -103,25 +121,25 @@ export const VideoCallScreen: React.FC<VideoCallScreenProps> = ({ peerName, peer
             </TouchableOpacity>
           </Animated.View>
 
-          {/* End Call */}
-          <Animated.View style={{ transform: [{ scale: endScale }] }}>
+          {/* Speaker Toggle */}
+          <Animated.View style={{ transform: [{ scale: speakerScale }] }}>
             <TouchableOpacity
               activeOpacity={0.8}
-              onPressIn={() => scalePress(endScale)}
-              onPressOut={() => scaleRelease(endScale)}
+              onPressIn={() => scalePress(speakerScale)}
+              onPressOut={() => scaleRelease(speakerScale)}
               onPress={() => {
-                triggerHaptic('medium');
-                callService.endCall();
+                triggerHaptic('light');
+                callService.toggleSpeaker();
               }}
               accessibilityRole="button"
-              accessibilityLabel="End video call"
-              style={styles.endCallBtn}
+              accessibilityLabel={activeCall.speakerEnabled ? 'Use earpiece' : 'Use speakerphone'}
+              style={[styles.actionBtn, activeCall.speakerEnabled && styles.activeActionBtn]}
             >
-              <Icon name="phone-off" size={26} color="#FFFFFF" />
+              <Icon name="volume-2" size={22} color="#FFFFFF" />
             </TouchableOpacity>
           </Animated.View>
 
-          {/* Switch Camera */}
+          {/* Switch Camera (Front ↔ Rear) */}
           <Animated.View style={{ transform: [{ scale: switchScale }] }}>
             <TouchableOpacity
               activeOpacity={0.8}
@@ -139,21 +157,21 @@ export const VideoCallScreen: React.FC<VideoCallScreenProps> = ({ peerName, peer
             </TouchableOpacity>
           </Animated.View>
 
-          {/* Toggle Speaker */}
-          <Animated.View style={{ transform: [{ scale: speakerScale }] }}>
+          {/* End Call */}
+          <Animated.View style={{ transform: [{ scale: endScale }] }}>
             <TouchableOpacity
               activeOpacity={0.8}
-              onPressIn={() => scalePress(speakerScale)}
-              onPressOut={() => scaleRelease(speakerScale)}
+              onPressIn={() => scalePress(endScale)}
+              onPressOut={() => scaleRelease(endScale)}
               onPress={() => {
-                triggerHaptic('light');
-                callService.toggleSpeaker();
+                triggerHaptic('medium');
+                callService.endCall();
               }}
               accessibilityRole="button"
-              accessibilityLabel={activeCall.speakerEnabled ? 'Turn speaker off' : 'Turn speaker on'}
-              style={[styles.actionBtn, activeCall.speakerEnabled && styles.activeActionBtn]}
+              accessibilityLabel="End video call"
+              style={styles.endCallBtn}
             >
-              <Icon name="volume-2" size={22} color="#FFFFFF" />
+              <Icon name="phone-off" size={26} color="#FFFFFF" />
             </TouchableOpacity>
           </Animated.View>
         </View>
@@ -165,42 +183,37 @@ export const VideoCallScreen: React.FC<VideoCallScreenProps> = ({ peerName, peer
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: '#0F172A',
   },
   headerOverlay: {
     position: 'absolute',
-    left: 20,
-    alignItems: 'flex-start',
-    zIndex: 20,
+    left: spacing.md,
+    zIndex: 30,
   },
   securityBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
     paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-    backgroundColor: 'rgba(16, 185, 129, 0.2)',
-    borderRadius: radius.xs,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+    alignSelf: 'flex-start',
   },
   controlsOverlay: {
     position: 'absolute',
-    left: 20,
-    right: 20,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xs,
-    borderRadius: radius.xl,
-    zIndex: 20,
-    maxWidth: 440,
-    alignSelf: 'center',
+    justifyContent: 'space-evenly',
+    paddingHorizontal: spacing.sm,
+    zIndex: 30,
   },
   actionBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },

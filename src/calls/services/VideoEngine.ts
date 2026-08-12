@@ -3,35 +3,74 @@ import { logger } from '../../utils/logger';
 
 const { LinkUpCallModule } = NativeModules;
 
+export type CameraState =
+  | 'CAMERA_INITIALIZING'
+  | 'CAMERA_ACTIVE'
+  | 'CAMERA_DISABLED'
+  | 'CAMERA_ERROR'
+  | 'CAMERA_RELEASED';
+
+type StateListener = (state: CameraState) => void;
+
 class VideoEngine {
-  private isCameraActive = false;
+  private cameraState: CameraState = 'CAMERA_RELEASED';
   private isCameraEnabled = true;
   private isFrontCamera = true;
+  private listeners: Set<StateListener> = new Set();
   private videoFrameCallback: ((frameData: string) => void) | null = null;
   private localPreviewCallback: ((frameData: string) => void) | null = null;
 
+  subscribeState(listener: StateListener): () => void {
+    this.listeners.add(listener);
+    listener(this.cameraState);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private setCameraState(newState: CameraState) {
+    this.cameraState = newState;
+    this.listeners.forEach((l) => l(newState));
+  }
+
   async startCamera(
-    onVideoFrame: (base64Frame: string) => void,
+    onVideoFrame?: (base64Frame: string) => void,
     onLocalPreview?: (base64Frame: string) => void
   ): Promise<boolean> {
-    this.videoFrameCallback = onVideoFrame;
+    this.videoFrameCallback = onVideoFrame || null;
     this.localPreviewCallback = onLocalPreview || null;
-    this.isCameraActive = true;
     this.isCameraEnabled = true;
     this.isFrontCamera = true;
+    this.setCameraState('CAMERA_INITIALIZING');
 
-    logger.info('VideoEngine', 'Initialized Android camera capture stream (Front Camera default)');
-    return true;
+    try {
+      if (Platform.OS === 'android' && LinkUpCallModule?.enableCamera) {
+        await LinkUpCallModule.enableCamera(true);
+      }
+      this.setCameraState('CAMERA_ACTIVE');
+      logger.info('VideoEngine', 'Initialized Android camera capture stream (Front Camera default)');
+      return true;
+    } catch (err) {
+      logger.error('VideoEngine', 'Failed to initialize camera capture stream:', err);
+      this.setCameraState('CAMERA_ERROR');
+      return false;
+    }
   }
 
   toggleCamera(enabled: boolean): void {
     this.isCameraEnabled = enabled;
+    if (enabled) {
+      this.setCameraState('CAMERA_ACTIVE');
+    } else {
+      this.setCameraState('CAMERA_DISABLED');
+    }
+
     if (Platform.OS === 'android' && LinkUpCallModule?.enableCamera) {
       LinkUpCallModule.enableCamera(enabled).catch((err: any) =>
         logger.warn('VideoEngine', 'Failed to toggle camera hardware:', err)
       );
     }
-    logger.info('VideoEngine', `Camera state changed -> ${enabled ? 'ENABLED' : 'DISABLED (Camera Off)'}`);
+    logger.info('VideoEngine', `Camera state changed -> ${enabled ? 'ENABLED (Camera Active)' : 'DISABLED (Camera Off)'}`);
   }
 
   switchCamera(): void {
@@ -45,17 +84,26 @@ class VideoEngine {
   }
 
   handleRemoteVideoFrame(base64Frame: string): void {
-    if (!this.isCameraActive) return;
-    // Render remote video frame on main display surface
+    if (this.cameraState !== 'CAMERA_ACTIVE') return;
   }
 
   release(): void {
-    this.isCameraActive = false;
     this.isCameraEnabled = true;
     this.isFrontCamera = true;
     this.videoFrameCallback = null;
     this.localPreviewCallback = null;
+    this.setCameraState('CAMERA_RELEASED');
+
+    if (Platform.OS === 'android' && LinkUpCallModule?.enableCamera) {
+      LinkUpCallModule.enableCamera(false).catch((err: any) =>
+        logger.warn('VideoEngine', 'Failed to release camera hardware:', err)
+      );
+    }
     logger.info('VideoEngine', 'Released Android camera hardware lock and preview textures');
+  }
+
+  getCameraState(): CameraState {
+    return this.cameraState;
   }
 
   getIsCameraEnabled(): boolean {

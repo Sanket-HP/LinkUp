@@ -304,16 +304,16 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
         >
           <AppAvatar name={peer.name} uri={peer.avatar} status={peer.status} size={36} />
           <View style={styles.peerInfoBox}>
-            <AppText variant="sm" weight="bold" numberOfLines={1}>
+            <AppText variant="sm" weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
               {peer.name}
             </AppText>
             <View style={styles.securityBadgeRow}>
               <TouchableOpacity onPress={() => setShowSecurityModal(true)} style={styles.securityBadge}>
-                <AppText variant="xs" weight="semiBold" colorKey={securityState === 'secured' || securityState === 'verified' ? 'primary' : 'textMuted'}>
+                <AppText variant="xs" weight="semiBold" numberOfLines={1} colorKey={securityState === 'secured' || securityState === 'verified' ? 'primary' : 'textMuted'}>
                   {getSecurityLabel()}
                 </AppText>
               </TouchableOpacity>
-              <AppText variant="xs" colorKey="textMuted" style={{ marginLeft: spacing.xs }}>
+              <AppText variant="xs" colorKey="textMuted" numberOfLines={1} style={{ marginLeft: spacing.xs }}>
                 · {formatDistance(peer.distanceMeters)}
               </AppText>
             </View>
@@ -329,7 +329,7 @@ export const ChatScreen: React.FC<Props> = ({ route, navigation }) => {
         </TouchableOpacity>
 
         <TouchableOpacity onPress={() => setShowMenuModal(true)} style={styles.infoBtn} accessibilityLabel="Menu options">
-          <Icon name="settings" size={18} color={themeColors.text} />
+          <Icon name="more-vertical" size={18} color={themeColors.text} />
         </TouchableOpacity>
       </View>
 
@@ -662,28 +662,32 @@ const styles = StyleSheet.create({
   },
   headerProfileRow: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
   },
   peerInfoBox: {
     marginLeft: spacing.xs,
     flex: 1,
+    minWidth: 0,
   },
   securityBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
   },
   securityBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
   },
   infoBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: spacing.xxs,
+    marginLeft: 2,
   },
   blockedBanner: {
     flexDirection: 'row',
