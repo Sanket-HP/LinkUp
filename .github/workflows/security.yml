@@ -1,0 +1,36 @@
+name: Security Audit
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  schedule:
+    - cron: '0 0 * * 1'  # Run weekly on Mondays
+
+jobs:
+  security-audit:
+    name: Security & Vulnerability Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: 'npm'
+
+      - name: Run npm Audit
+        run: npm audit --audit-level=high || true
+
+      - name: Secret Scan (Basic Pattern Check)
+        run: |
+          echo "Scanning repository for accidentally committed private keys or secrets..."
+          ! grep -rE "-----BEGIN (RSA|EC|OPENSSH|PRIVATE) KEY-----" . \
+            --exclude-dir=node_modules \
+            --exclude-dir=.git \
+            --exclude-dir=android/.gradle \
+            --exclude-dir=android/app/build

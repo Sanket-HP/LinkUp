@@ -1,0 +1,42 @@
+# LinkUp Codeowners
+# Critical component ownership definitions for review enforcement
+
+# Default maintainer for the repository
+* @Sanket-HP
+
+# CI/CD and GitHub Infrastructure
+/.github/ @Sanket-HP
+
+# Android Native Code (Kotlin, Gradle, Native Engines)
+/android/ @Sanket-HP
+/android/app/src/main/java/com/linkup/calls/ @Sanket-HP
+/android/app/src/main/java/com/linkup/transfer/ @Sanket-HP
+/android/app/src/main/java/com/com.linkup.app/nearby/ @Sanket-HP
+
+# P2P Transport & Networking Layer
+/src/transports/ @Sanket-HP
+/src/mesh/ @Sanket-HP
+
+# Security & Cryptography
+/src/services/CryptoService.ts @Sanket-HP
+/src/services/SecureMessagingService.ts @Sanket-HP
+/src/services/KeyStoreService.ts @Sanket-HP
+/docs/SECURITY.md @Sanket-HP
+/docs/SECURITY_MODEL.md @Sanket-HP
+/docs/THREAT_MODEL.md @Sanket-HP
+
+# Messaging Engine & Queues
+/src/services/MessagingService.ts @Sanket-HP
+/src/services/MessageQueue.ts @Sanket-HP
+/src/services/P2PMessageQueue.ts @Sanket-HP
+/src/store/messageStore.ts @Sanket-HP
+/src/repositories/MessageRepository.ts @Sanket-HP
+
+# Voice & Video Calling Engine
+/src/calls/ @Sanket-HP
+
+# Database & Local Storage Layer
+/src/storage/ @Sanket-HP
+/src/repositories/ @Sanket-HP
+/src/services/LocalDatabaseService.ts @Sanket-HP
+/src/services/StorageService.ts @Sanket-HP

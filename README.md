@@ -525,19 +525,18 @@ MYAPP_RELEASE_KEY_PASSWORD=YOUR_KEY_PASSWORD
 
 ---
 
-## 🤝 Contributing
+## 🤝 Contributing & Open Source Infrastructure
 
-Contributions are welcome! Follow these steps to contribute:
+Contributions are welcome! LinkUp welcomes contributions from students, beginner developers, React Native engineers, native Android developers, security researchers, and documentation contributors.
 
-1. Fork the repository.
-2. Create a feature branch (`git checkout -b feature/amazing-feature`).
-3. Verify TypeScript type safety (`npx tsc --noEmit`).
-4. Commit your changes (`git commit -m 'Add amazing feature'`).
-5. Push to the branch (`git push origin feature/amazing-feature`).
-6. Open a Pull Request.
+- 📖 **Contributor Guide**: Read our comprehensive [CONTRIBUTING.md](CONTRIBUTING.md) for environment setup and submission workflows.
+- 🗺️ **Contribution Roadmap**: Explore [docs/OPEN_SOURCE_ROADMAP.md](docs/OPEN_SOURCE_ROADMAP.md) for beginner, intermediate, and advanced tasks.
+- 📱 **Physical P2P Testing Guide**: Review [docs/P2P_DEVELOPMENT.md](docs/P2P_DEVELOPMENT.md) for multi-device testing procedures.
+- 📋 **Testing Matrix**: Check [docs/TESTING.md](docs/TESTING.md) for QA test specifications.
+- 🏗️ **System Architecture**: Inspect [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full architectural details.
 
 > [!WARNING]
-> Never commit private signing keys, keystore passwords, `.env` files, or sensitive credentials.
+> Never commit private signing keys, keystore passwords, `.env` files, or sensitive credentials. Refer to [docs/SECURITY.md](docs/SECURITY.md) for security vulnerability reporting.
 
 ---
 
