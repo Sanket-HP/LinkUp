@@ -70,7 +70,7 @@ android {
 
 dependencies {
     implementation("com.facebook.react:react-android")
-    implementation("com.google.android.gms:play-services-nearby:19.3.0")
+    implementation("com.google.android.gms:play-services-nearby:19.4.0")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("com.google.zxing:core:3.5.3")
 
